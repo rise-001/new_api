@@ -64,6 +64,45 @@ function renderQuotaCompat(rawQuota: number, digits = 4): string {
   return symbol + fixed
 }
 
+function modelQuotaRanking(
+  rankedModels: Array<{ Model: string; Quota: number }>,
+  t: TFunction
+) {
+  return {
+    type: 'bar',
+    direction: 'horizontal',
+    data: [{ id: 'quotaRank', values: rankedModels.slice(0, 10) }],
+    xField: 'Quota',
+    yField: 'Model',
+    title: {
+      visible: true,
+      text: t('Top 10 models by quota'),
+      subtext: rankedModels.length ? undefined : t('No data available'),
+    },
+    axes: [
+      { orient: 'left', type: 'band', maxWidth: '45%' },
+      { orient: 'bottom', type: 'linear', visible: false },
+    ],
+    label: {
+      visible: true,
+      position: 'outside',
+      formatMethod: (value: number) => renderQuotaCompat(value),
+    },
+    tooltip: {
+      activeType: ['mark'],
+      mark: {
+        content: [
+          {
+            key: (datum: Record<string, unknown>) => datum.Model,
+            value: (datum: Record<string, unknown>) =>
+              renderQuotaCompat(Number(datum.Quota)),
+          },
+        ],
+      },
+    },
+  }
+}
+
 /**
  * Process and aggregate chart data
  */
@@ -144,6 +183,7 @@ export function processChartData(
 
   if (!data || data.length === 0) {
     return {
+      spec_quota_rank: modelQuotaRanking([], tt),
       spec_pie: {
         type: 'pie',
         data: [{ id: 'id0', values: [] }],
@@ -358,7 +398,7 @@ export function processChartData(
       Model: model,
       Quota: Number(stats.quota) || 0,
     }))
-    .sort((a, b) => b.Quota - a.Quota)
+    .sort((a, b) => b.Quota - a.Quota || a.Model.localeCompare(b.Model))
   const topAreaModels = new Set(
     rankedQuotaModels.slice(0, MAX_AREA_MODELS).map((m) => m.Model)
   )
@@ -688,6 +728,7 @@ export function processChartData(
       background: { fill: 'transparent' },
       animation: true,
     },
+    spec_quota_rank: modelQuotaRanking(rankedQuotaModels, tt),
     totalQuotaDisplay: formatQuotaTotal(totalQuotaRaw),
     totalCountDisplay: formatInt(totalTimes),
   }

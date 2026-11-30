@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { VChart } from '@visactor/react-vchart'
-import { AreaChart, BarChart3, WalletCards } from 'lucide-react'
+import { AreaChart, BarChart3, ListOrdered, WalletCards } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -48,13 +48,11 @@ interface ConsumptionDistributionChartProps {
   defaultChartType?: ConsumptionDistributionChartType
 }
 
-const CHART_TYPE_ICONS: Record<
-  ConsumptionDistributionChartType,
-  typeof BarChart3
-> = {
-  bar: BarChart3,
-  area: AreaChart,
-}
+const CHART_TYPES = {
+  bar: { icon: BarChart3, spec: 'spec_line' },
+  area: { icon: AreaChart, spec: 'spec_area' },
+  top: { icon: ListOrdered, spec: 'spec_quota_rank' },
+} as const
 
 export function ConsumptionDistributionChart(
   props: ConsumptionDistributionChartProps
@@ -108,7 +106,7 @@ export function ConsumptionDistributionChart(
       ),
     [props.data, props.loading, timeGranularity, t, chartRadius]
   )
-  const spec = chartType === 'bar' ? chartData.spec_line : chartData.spec_area
+  const spec = chartData[CHART_TYPES[chartType].spec]
   const specType = typeof spec?.type === 'string' ? spec.type : chartType
   const chartKey = [
     chartType,
@@ -134,11 +132,12 @@ export function ConsumptionDistributionChart(
 
         <div className='bg-muted/60 inline-flex h-7 w-full overflow-x-auto rounded-lg border p-0.5 sm:h-8 sm:w-auto'>
           {CONSUMPTION_DISTRIBUTION_CHART_OPTIONS.map((item) => {
-            const Icon = CHART_TYPE_ICONS[item.value]
+            const Icon = CHART_TYPES[item.value].icon
             return (
               <button
                 key={item.value}
                 type='button'
+                aria-pressed={chartType === item.value}
                 onClick={() => setChartType(item.value)}
                 className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 text-xs font-medium transition-colors ${
                   chartType === item.value

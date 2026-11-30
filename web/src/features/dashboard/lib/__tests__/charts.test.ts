@@ -105,6 +105,40 @@ function unorderedUsage(start: string, interval: number): QuotaDataItem[] {
   ]
 }
 
+describe('top models by quota', () => {
+  test('ranks the ten highest model totals across buckets, even when call counts differ', () => {
+    const data = Array.from({ length: 11 }, (_, i) => ({
+      created_at: 86400,
+      model_name: String.fromCharCode(65 + i),
+      quota: i + 1,
+      count: 100 - i,
+    }))
+    data.push({ created_at: 172800, model_name: 'A', quota: 10, count: 1 })
+
+    const result = processChartData(data)
+    expect(result.spec_quota_rank.data[0].values).toEqual([
+      { Model: 'A', Quota: 11 },
+      { Model: 'K', Quota: 11 },
+      { Model: 'J', Quota: 10 },
+      { Model: 'I', Quota: 9 },
+      { Model: 'H', Quota: 8 },
+      { Model: 'G', Quota: 7 },
+      { Model: 'F', Quota: 6 },
+      { Model: 'E', Quota: 5 },
+      { Model: 'D', Quota: 4 },
+      { Model: 'C', Quota: 3 },
+    ])
+  })
+
+  test('shows only the matching models when a filter returns fewer than ten', () => {
+    const row = { created_at: 86400, model_name: 'A', quota: 5 }
+    expect(processChartData([row]).spec_quota_rank.data[0].values).toEqual([
+      { Model: 'A', Quota: 5 },
+    ])
+    expect(processChartData([]).spec_quota_rank.data[0].values).toEqual([])
+  })
+})
+
 describe.each(cases)('dashboard $granularity chart chronology', (scenario) => {
   test('orders model buckets across New Year while aggregating repeated labels', () => {
     const data = unorderedUsage(scenario.start, scenario.interval)

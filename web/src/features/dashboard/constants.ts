@@ -53,6 +53,7 @@ export const TIME_RANGE_PRESETS = [
 export const CONSUMPTION_DISTRIBUTION_CHART_OPTIONS = [
   { value: 'bar', labelKey: 'Bar Chart' },
   { value: 'area', labelKey: 'Area Chart' },
+  { value: 'top', labelKey: 'Top 10 models by quota' },
 ] as const
 
 export const MODEL_ANALYTICS_CHART_OPTIONS = [

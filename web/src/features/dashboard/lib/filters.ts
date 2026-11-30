@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import {
+  CONSUMPTION_DISTRIBUTION_CHART_OPTIONS,
   DASHBOARD_CHART_PREFERENCES_STORAGE_KEY,
   DEFAULT_DASHBOARD_CHART_PREFERENCES,
   DEFAULT_TIME_GRANULARITY,
@@ -46,7 +47,9 @@ function getLegacySavedGranularity(): TimeGranularity {
 function isConsumptionDistributionChartType(
   value: unknown
 ): value is ConsumptionDistributionChartType {
-  return value === 'bar' || value === 'area'
+  return CONSUMPTION_DISTRIBUTION_CHART_OPTIONS.some(
+    (option) => option.value === value
+  )
 }
 
 function isModelAnalyticsChartTab(
