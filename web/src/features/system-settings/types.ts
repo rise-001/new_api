@@ -277,6 +277,7 @@ export type ModelSettings = {
 export type BillingSettings = {
   QuotaForNewUser: number
   QuotaForInviter: number
+  'payment_setting.referral_commission_percent': number
   QuotaForInvitee: number
   TopUpLink: string
   'quota_setting.enable_free_model_pre_consume': boolean

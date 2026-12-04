@@ -28,6 +28,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatQuota } from '@/lib/format'
 
 import type { UserWalletData } from '../types'
+import { ReferralCash } from './referral-cash'
 
 interface AffiliateRewardsCardProps {
   user: UserWalletData | null
@@ -123,6 +124,13 @@ export function AffiliateRewardsCard({
             </Button>
           )}
         </div>
+        {user && (
+          <ReferralCash
+            key={user.id}
+            userId={user.id}
+            enabled={complianceConfirmed}
+          />
+        )}
         {!complianceConfirmed ? (
           <p className='text-muted-foreground text-xs lg:col-span-3'>
             {t(

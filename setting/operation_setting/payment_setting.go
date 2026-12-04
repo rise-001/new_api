@@ -1,6 +1,7 @@
 package operation_setting
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/Calcium-Ion/go-epay/epay"
@@ -9,8 +10,9 @@ import (
 )
 
 type PaymentSetting struct {
-	AmountOptions  []int           `json:"amount_options"`
-	AmountDiscount map[int]float64 `json:"amount_discount"` // 充值金额对应的折扣，例如 100 元 0.9 表示 100 元充值享受 9 折优惠
+	ReferralCommissionPercent float64         `json:"referral_commission_percent"`
+	AmountOptions             []int           `json:"amount_options"`
+	AmountDiscount            map[int]float64 `json:"amount_discount"` // 充值金额对应的折扣，例如 100 元 0.9 表示 100 元充值享受 9 折优惠
 
 	ComplianceConfirmed    bool   `json:"compliance_confirmed"`
 	ComplianceTermsVersion string `json:"compliance_terms_version"`
@@ -27,8 +29,9 @@ type PaymentSetting struct {
 const CurrentComplianceTermsVersion = "v1"
 
 const (
-	EpaySignTypeMD5 = "MD5"
-	EpaySignTypeRSA = "RSA"
+	ReferralCommissionPercentOption = "payment_setting.referral_commission_percent"
+	EpaySignTypeMD5                 = "MD5"
+	EpaySignTypeRSA                 = "RSA"
 
 	EpaySignTypeOptionKey           = "payment_setting.epay_sign_type"
 	EpayMerchantPrivateKeyOptionKey = "payment_setting.epay_merchant_private_key"
@@ -37,8 +40,9 @@ const (
 
 // 默认配置
 var paymentSetting = PaymentSetting{
-	AmountOptions:  []int{10, 20, 50, 100, 200, 500},
-	AmountDiscount: map[int]float64{},
+	ReferralCommissionPercent: 5,
+	AmountOptions:             []int{10, 20, 50, 100, 200, 500},
+	AmountDiscount:            map[int]float64{},
 	// 没有保存过签名方式的站点按 MD5 运行，升级后行为不变。
 	EpaySignType: EpaySignTypeMD5,
 }
@@ -50,6 +54,24 @@ func init() {
 
 func GetPaymentSetting() *PaymentSetting {
 	return &paymentSetting
+}
+
+var referralPercentPattern = regexp.MustCompile(`^(100(\.0{1,2})?|[0-9]{1,2}(\.[0-9]{1,2})?)$`)
+
+func ValidateReferralPercent(value string) error {
+	if !referralPercentPattern.MatchString(value) {
+		return common.NewMessage("Enter a percentage from 0 to 100 with up to two decimal places")
+	}
+	return nil
+}
+
+func EffectiveReferralPercent() float64 {
+	common.OptionMapRWMutex.RLock()
+	defer common.OptionMapRWMutex.RUnlock()
+	if !IsPaymentComplianceConfirmed() {
+		return 0
+	}
+	return paymentSetting.ReferralCommissionPercent
 }
 
 func IsPaymentComplianceConfirmed() bool {

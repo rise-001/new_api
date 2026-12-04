@@ -44,6 +44,7 @@ function Fixture() {
             QuotaForNewUser: 0,
             QuotaForInviter: 0,
             QuotaForInvitee: 0,
+            payment_setting: { referral_commission_percent: 5 },
             TopUpLink: '',
             quota_setting: {
               enable_free_model_pre_consume: true,
@@ -113,6 +114,39 @@ test.each(['0', '-0.5', ''])(
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
     await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
     expect(screen.getByText('Must be greater than 0')).toBeInTheDocument()
+    expect(api.put).not.toHaveBeenCalled()
+  }
+)
+
+test.each(['8.25', '0', '100'])(
+  'saves a referral commission of %s percent',
+  async (value) => {
+    await renderSettings()
+    const input = screen.getByRole('spinbutton', {
+      name: 'Referral commission rate (%)',
+    })
+    expect(input).toHaveValue(5)
+    fireEvent.change(input, { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() =>
+      expect(api.put).toHaveBeenCalledWith('/api/option/', {
+        key: 'payment_setting.referral_commission_percent',
+        value: Number(value),
+      })
+    )
+  }
+)
+
+test.each(['', '-1', '100.01', '5.001'])(
+  'rejects an invalid referral rate "%s"',
+  async (value) => {
+    await renderSettings()
+    const input = screen.getByRole('spinbutton', {
+      name: 'Referral commission rate (%)',
+    })
+    fireEvent.change(input, { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(input).toHaveAttribute('aria-invalid', 'true'))
     expect(api.put).not.toHaveBeenCalled()
   }
 )

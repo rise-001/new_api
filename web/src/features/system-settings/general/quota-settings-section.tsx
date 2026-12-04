@@ -55,6 +55,21 @@ const quotaSchema = z.object({
   QuotaForNewUser: z.coerce.number().min(0),
   QuotaForInviter: z.coerce.number().min(0),
   QuotaForInvitee: z.coerce.number().min(0),
+  payment_setting: z.object({
+    referral_commission_percent: z
+      .union([z.string(), z.number()])
+      .refine(
+        (value) =>
+          /^(100(\.0{1,2})?|[0-9]{1,2}(\.[0-9]{1,2})?)$/.test(String(value)),
+        {
+          error: () =>
+            i18next.t(
+              'Enter a percentage from 0 to 100 with up to two decimal places'
+            ),
+        }
+      )
+      .transform(Number),
+  }),
   TopUpLink: z.string(),
   quota_setting: z.object({
     enable_free_model_pre_consume: z.boolean(),
@@ -273,6 +288,31 @@ export function QuotaSettingsSection({
                     {t('Quota given to invited users ({{formattedQuota}})', {
                       formattedQuota: formatQuotaInputValue(field.value),
                     })}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='payment_setting.referral_commission_percent'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Referral commission rate (%)')}</FormLabel>
+                  <FormControl>
+                    <Input
+                      {...field}
+                      type='number'
+                      min={0}
+                      max={100}
+                      step='0.01'
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Applies to newly settled CNY top-ups. Set to 0 to pause commissions.'
+                    )}
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

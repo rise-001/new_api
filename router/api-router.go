@@ -130,6 +130,8 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/waffo/pay", middleware.CriticalRateLimit(), controller.RequestWaffoPay)
 				selfRoute.POST("/waffo-pancake/amount", controller.RequestWaffoPancakeAmount)
 				selfRoute.POST("/waffo-pancake/pay", middleware.CriticalRateLimit(), controller.RequestWaffoPancakePay)
+				selfRoute.GET("/referral-cash", controller.ReferralWallet)
+				selfRoute.POST("/referral-cash", middleware.UserCriticalRateLimit("referral-withdraw"), controller.RequestReferralCash)
 				selfRoute.POST("/aff_transfer", middleware.UserCriticalRateLimit("aff-transfer"), controller.TransferAffQuota)
 				selfRoute.PUT("/setting", controller.UpdateUserSetting)
 				selfRoute.POST("/setting/test", middleware.CriticalRateLimit(), controller.TestUserSettingNotify)
@@ -154,6 +156,8 @@ func SetApiRouter(router *gin.Engine) {
 			adminRoute.Use(middleware.AdminAuth())
 			{
 				adminRoute.GET("/", controller.GetAllUsers)
+				adminRoute.GET("/referral-payouts", middleware.DisableCache(), controller.ReferralPayoutQueue)
+				adminRoute.POST("/referral-payouts/:id", controller.ReviewReferralCash)
 				adminRoute.GET("/topup", controller.GetAllTopUps)
 				adminRoute.GET("/transfer", controller.GetQuotaAdditionLogs)
 				adminRoute.POST("/topup/complete", controller.AdminCompleteTopUp)

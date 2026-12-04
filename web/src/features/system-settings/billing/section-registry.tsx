@@ -62,6 +62,10 @@ const BILLING_SECTIONS = [
         defaultValues={{
           QuotaForNewUser: settings.QuotaForNewUser,
           QuotaForInviter: settings.QuotaForInviter,
+          payment_setting: {
+            referral_commission_percent:
+              settings['payment_setting.referral_commission_percent'],
+          },
           QuotaForInvitee: settings.QuotaForInvitee,
           TopUpLink: settings.TopUpLink,
           quota_setting: {

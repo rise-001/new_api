@@ -239,6 +239,9 @@ func SyncOptions(frequency int) {
 }
 
 func validateOptionValue(key string, value string) error {
+	if key == operation_setting.ReferralCommissionPercentOption {
+		return operation_setting.ValidateReferralPercent(value)
+	}
 	if key == operation_setting.ClientErrorMaskOptionKey {
 		_, err := operation_setting.CompileClientErrorPatterns(value)
 		return err
@@ -295,7 +298,7 @@ func validateOptionValue(key string, value string) error {
 }
 
 func UpdateOption(key string, value string) error {
-	if key == operation_setting.ClientErrorMaskOptionKey {
+	if key == operation_setting.ClientErrorMaskOptionKey || key == operation_setting.ReferralCommissionPercentOption {
 		return UpdateOptionsBulk(map[string]string{key: value})
 	}
 	if IsRequestPolicyOption(key) {
@@ -396,6 +399,11 @@ func UpdateOptionsBulk(values map[string]string) error {
 }
 
 func updateOptionMap(key string, value string) (err error) {
+	if key == operation_setting.ReferralCommissionPercentOption {
+		if err := operation_setting.ValidateReferralPercent(value); err != nil {
+			return err
+		}
+	}
 	if key == retiredThemeOptionKey || key == legacyAccessTokenRetireAtKey {
 		common.OptionMapRWMutex.Lock()
 		delete(common.OptionMap, key)
