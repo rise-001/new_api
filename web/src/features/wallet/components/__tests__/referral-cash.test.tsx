@@ -29,20 +29,19 @@ import { ReferralCash } from '../referral-cash'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   useAuthStore.setState(useAuthStore.getInitialState(), true)
 })
 
 function renderWallet(role: number) {
-  useAuthStore
-    .getState()
-    .auth.setUser({
-      id: 4,
-      username: 'member',
-      role,
-      quota: 0,
-      used_quota: 0,
-      request_count: 0,
-    })
+  useAuthStore.getState().auth.setUser({
+    id: 4,
+    username: 'member',
+    role,
+    quota: 0,
+    used_quota: 0,
+    request_count: 0,
+  })
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
@@ -110,6 +109,39 @@ it('limits a member’s request to the remaining daily allowance and sends integ
       request_id: expect.any(String),
     })
   )
+})
+
+it('creates a valid request ID when randomUUID is unavailable', async () => {
+  vi.stubGlobal('crypto', {
+    getRandomValues: (values: Uint8Array) => values.fill(1),
+  } as unknown as Crypto)
+  const user = renderWallet(1)
+  const post = vi
+    .spyOn(api, 'post')
+    .mockResolvedValue({ data: { success: true } })
+
+  await user.click(screen.getByRole('button', { name: 'Alipay withdrawals' }))
+  await user.type(
+    screen.getByLabelText('Alipay account (phone or email)'),
+    'cash@example.com'
+  )
+  await user.type(
+    screen.getByLabelText('Alipay account holder name'),
+    'Recipient'
+  )
+  await user.type(await screen.findByRole('spinbutton'), '12.34')
+  await user.click(screen.getByRole('button', { name: 'Submit withdrawal' }))
+
+  await waitFor(() => {
+    expect(post).toHaveBeenCalledWith(
+      '/api/user/referral-cash',
+      expect.objectContaining({
+        request_id: expect.stringMatching(
+          /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+        ),
+      })
+    )
+  })
 })
 
 it('requires a transaction number before the reviewing admin can record a payment', async () => {
