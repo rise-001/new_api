@@ -101,10 +101,14 @@ func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
 			a.usage.CompletionTokens = tokenkit.Count(a.info.GetUpstreamModelName(), output)
 		}
 	}
-	// Upstream bills the prompt as soon as it starts generating, so a stream
-	// that produced any event but no usage still owes its input tokens unless
-	// upstream reported an explicit failure.
-	billsPrompt := a.usage.CompletionTokens != 0 || (a.started && !a.info.StreamStatus.ResponseFailed())
+	// A response.created event alone does not establish billable usage if the
+	// client disconnects before generation. Keep reported input and estimates
+	// backed by output or a completed response.
+	outcome := a.info.StreamStatus.OutcomeSnapshot()
+	clientGoneBeforeCompletion := outcome.EndReason == relaycommon.StreamEndReasonClientGone &&
+		outcome.Response != relaycommon.ResponseOutcomeCompleted
+	billsPrompt := a.usage.CompletionTokens != 0 ||
+		(a.started && outcome.Response != relaycommon.ResponseOutcomeFailed && !clientGoneBeforeCompletion)
 	if a.usage.PromptTokens == 0 && billsPrompt {
 		a.usage.PromptTokens = a.info.GetEstimatePromptTokens()
 	}

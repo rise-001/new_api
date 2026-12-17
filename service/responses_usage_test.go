@@ -261,6 +261,7 @@ func TestResponsesUsageAccumulatorMissingUsageEstimation(t *testing.T) {
 	for _, tc := range []struct {
 		name           string
 		events         []dto.ResponsesStreamResponse
+		endReason      relaycommon.StreamEndReason
 		wantPrompt     int
 		wantCompletion int
 	}{
@@ -276,11 +277,21 @@ func TestResponsesUsageAccumulatorMissingUsageEstimation(t *testing.T) {
 			wantCompletion: tokenkit.Count(model, summary+arguments),
 		},
 		{
-			name: "created only then disconnect bills the prompt",
+			name: "created only then client disconnect bills nothing",
 			events: []dto.ResponsesStreamResponse{
 				{Type: "response.created", Response: inProgress},
 			},
-			wantPrompt: 100,
+			endReason: relaycommon.StreamEndReasonClientGone,
+		},
+		{
+			name: "reported input is preserved on disconnect with zero output",
+			events: []dto.ResponsesStreamResponse{
+				{Type: "response.incomplete", Response: &dto.OpenAIResponsesResponse{
+					Usage: &dto.Usage{InputTokens: 42, TotalTokens: 42},
+				}},
+			},
+			endReason:  relaycommon.StreamEndReasonClientGone,
+			wantPrompt: 42,
 		},
 		{
 			name: "incomplete without usage bills the prompt",
@@ -333,6 +344,7 @@ func TestResponsesUsageAccumulatorMissingUsageEstimation(t *testing.T) {
 			for i := range tc.events {
 				accumulator.Observe(&tc.events[i], nil)
 			}
+			info.StreamStatus.SetEndReason(tc.endReason, nil)
 			usage := accumulator.Finish()
 			assert.Equal(t, tc.wantPrompt, usage.PromptTokens)
 			assert.Equal(t, tc.wantCompletion, usage.CompletionTokens)

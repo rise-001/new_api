@@ -109,6 +109,7 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 		estimate                                  int
 		usage                                     *dto.Usage
 		audio, stream, refund, insufficient, tool bool
+		disconnect, localPrompt                   bool
 		realtime, reserveInsufficient             bool
 		wallet, outboundImages, retryReservation  int
 		groupRatio                                float64
@@ -119,6 +120,11 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 		{name: "missing usage charges once", expression: flat, want: 5000, unit: billingexpr.BillingUnitRequest},
 		{name: "zero usage charges once", expression: flat, usage: &dto.Usage{}, want: 5000, unit: billingexpr.BillingUnitRequest},
 		{name: "stream charges once", expression: flat, stream: true, usage: &dto.Usage{PromptTokens: 100, CompletionTokens: 20, TotalTokens: 120}, want: 5000, unit: billingexpr.BillingUnitRequest},
+		{name: "disconnect before output refunds estimated token charge", expression: `tier("token", p * 2 + c * 4)`, stream: true, disconnect: true, localPrompt: true, estimate: 40_568},
+		{name: "disconnect before output refunds fixed charge", expression: flat, stream: true, disconnect: true, localPrompt: true, estimate: 100},
+		{name: "disconnect with reported input still bills even with zero output", expression: `tier("token", p * 2 + c * 4)`, stream: true, disconnect: true, estimate: 100, usage: &dto.Usage{PromptTokens: 42, TotalTokens: 42}, want: 42, unit: billingexpr.BillingUnitToken},
+		{name: "disconnect with partial output still bills", expression: `tier("token", p * 2 + c * 4)`, stream: true, disconnect: true, estimate: 100, usage: &dto.Usage{PromptTokens: 100, CompletionTokens: 5, TotalTokens: 105}, want: 110, unit: billingexpr.BillingUnitToken},
+		{name: "disconnect preserves metered tool charge", expression: flat, stream: true, disconnect: true, localPrompt: true, estimate: 100, tool: true, want: 2000},
 		{name: "audio zero usage charges once", expression: flat, audio: true, usage: &dto.Usage{}, want: 5000, unit: billingexpr.BillingUnitRequest},
 		{name: "audio missing usage charges once", expression: flat, audio: true, want: 5000, unit: billingexpr.BillingUnitRequest},
 		{name: "token reservation refunds to fixed price", expression: mixed, estimate: 50000, usage: &dto.Usage{PromptTokens: 100, TotalTokens: 100}, want: 5000, unit: billingexpr.BillingUnitRequest},
@@ -247,7 +253,15 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 					} else if tc.audio {
 						PostAudioConsumeQuota(ctx, info, tc.usage, nil)
 					} else {
-						PostTextConsumeQuota(ctx, info, tc.usage, nil)
+						usage := tc.usage
+						if tc.disconnect {
+							info.StreamStatus = relaycommon.NewStreamStatus()
+							info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonClientGone, nil)
+						}
+						if tc.localPrompt {
+							usage = ResponseText2Usage(ctx, "", info.OriginModelName, tc.estimate)
+						}
+						PostTextConsumeQuota(ctx, info, usage, nil)
 					}
 					require.NoError(t, info.Billing.Settle(tc.want), "a repeated settlement must not charge again")
 					var log model.Log
@@ -257,7 +271,20 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 					assert.NotContains(t, log.Content, "nothing was charged")
 					var other map[string]any
 					require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
-					assert.Equal(t, string(tc.unit), other["billing_unit"])
+					if tc.unit == "" {
+						assert.NotContains(t, other, "billing_unit")
+					} else {
+						assert.Equal(t, string(tc.unit), other["billing_unit"])
+					}
+					if tc.disconnect {
+						status, ok := other["stream_status"].(map[string]any)
+						require.True(t, ok)
+						assert.Equal(t, "client_gone", status["end_reason"])
+						if tc.localPrompt {
+							assert.Zero(t, log.PromptTokens)
+							assert.Zero(t, log.CompletionTokens)
+						}
+					}
 					if tc.requestedImages > 0 {
 						count := tc.actualImages
 						if count == 0 {
@@ -304,7 +331,11 @@ func runFixedPriceAccountingCases(t *testing.T, db, logDB *gorm.DB) {
 			assert.Equal(t, tc.want, user.UsedQuota)
 			assert.Equal(t, tc.want, token.UsedQuota)
 			if !tc.refund && !tc.insufficient {
-				assert.Equal(t, 1, user.RequestCount)
+				if tc.disconnect && tc.want == 0 {
+					assert.Zero(t, user.RequestCount)
+				} else {
+					assert.Equal(t, 1, user.RequestCount)
+				}
 			}
 		})
 	}
