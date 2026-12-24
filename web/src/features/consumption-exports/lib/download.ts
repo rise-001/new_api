@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { getServerMessage } from '@/lib/server-error-message'
+
 import type { ConsumptionExportDownload } from '../types'
 
 export async function parseConsumptionExportDownload(
@@ -26,10 +28,7 @@ export async function parseConsumptionExportDownload(
   if (contentType.includes('application/json')) {
     let message = 'Download failed'
     try {
-      const response = JSON.parse(await blob.text()) as { message?: unknown }
-      if (typeof response.message === 'string' && response.message) {
-        message = response.message
-      }
+      message = getServerMessage(JSON.parse(await blob.text())) || message
     } catch {
       // Keep the stable fallback for malformed error responses.
     }

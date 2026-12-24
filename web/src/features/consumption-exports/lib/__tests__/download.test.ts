@@ -18,7 +18,10 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import assert from 'node:assert/strict'
 
-import { describe, test } from 'vitest'
+import i18next from 'i18next'
+import { describe, expect, test } from 'vitest'
+
+import zh from '@/i18n/locales/zh.json'
 
 import { parseConsumptionExportDownload } from '../download.ts'
 
@@ -48,5 +51,23 @@ describe('consumption export download responses', () => {
       parseConsumptionExportDownload(blob, 'application/json; charset=utf-8'),
       { message: 'An export is already being generated' }
     )
+  })
+
+  test('shows a localized error if an administrator disables exports while the page is open', async () => {
+    const key = 'Consumption exports are disabled'
+    const blob = new Blob([
+      JSON.stringify({ success: false, message: key, message_key: key }),
+    ])
+    const previousLanguage = i18next.language
+    i18next.addResourceBundle('zhCN', 'translation', zh.translation)
+    await i18next.changeLanguage('zhCN')
+    try {
+      await expect(
+        parseConsumptionExportDownload(blob, 'application/json')
+      ).rejects.toThrow('消费清单已关闭')
+    } finally {
+      await i18next.changeLanguage(previousLanguage)
+      i18next.removeResourceBundle('zhCN', 'translation')
+    }
   })
 })

@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
@@ -24,6 +25,10 @@ type createConsumptionExportRequest struct {
 }
 
 func CreateConsumptionExport(c *gin.Context) {
+	if !middleware.IsSidebarModuleEnabled("personal", "consumption") {
+		common.ApiErrorT(c, "Consumption exports are disabled")
+		return
+	}
 	if c.GetInt("role") < common.RoleAdminUser && !operation_setting.GetLogSetting().UserExportEnabled {
 		common.ApiErrorT(c, "Log export is disabled")
 		return

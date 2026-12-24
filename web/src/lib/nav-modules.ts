@@ -230,9 +230,9 @@ export async function getModuleAccessForGuard(
  */
 export function isSidebarModuleEnabled(
   section: string,
-  module: string
+  module: string,
+  status = readCachedStatus()
 ): boolean {
-  const status = readCachedStatus()
   if (!status) return true
 
   const raw = status.SidebarModulesAdmin
@@ -241,13 +241,14 @@ export function isSidebarModuleEnabled(
   try {
     const parsed = JSON.parse(String(raw)) as Record<
       string,
-      Record<string, boolean>
+      Record<string, unknown>
     >
     const sectionConfig = parsed[section]
     if (!sectionConfig) return true
-    if (sectionConfig.enabled === false) return false
-    if (sectionConfig[module] === false) return false
-    return true
+    return (
+      parseHeaderNavBoolean(sectionConfig.enabled, true) &&
+      parseHeaderNavBoolean(sectionConfig[module], true)
+    )
   } catch {
     return true
   }

@@ -47,7 +47,10 @@ function saveConsumptionExport(download: ConsumptionExportDownload) {
 export function ConsumptionExports() {
   const { t } = useTranslation()
   const [createOpen, setCreateOpen] = useState(false)
-  const createMutation = useMutation({ mutationFn: createConsumptionExport })
+  const createMutation = useMutation({
+    mutationFn: createConsumptionExport,
+    meta: { errorToast: false },
+  })
 
   const handleCreate = async (
     input: CreateConsumptionExportInput

@@ -16,11 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
 
 import { ConsumptionExports } from '@/features/consumption-exports'
 import { Profile } from '@/features/profile'
+import { isSidebarModuleEnabled } from '@/lib/nav-modules'
+import { statusQueryOptions } from '@/lib/status-query'
 
 const profileSearchSchema = z.object({
   view: z.enum(['profile', 'consumption']).optional(),
@@ -29,6 +31,13 @@ const profileSearchSchema = z.object({
 export const Route = createFileRoute('/_authenticated/profile/')({
   component: RouteComponent,
   validateSearch: profileSearchSchema,
+  beforeLoad: async ({ context, search }) => {
+    if (search.view !== 'consumption') return
+    const status = await context.queryClient.fetchQuery(statusQueryOptions)
+    if (!isSidebarModuleEnabled('personal', 'consumption', status)) {
+      throw redirect({ to: '/dashboard', replace: true })
+    }
+  },
 })
 
 function RouteComponent() {

@@ -147,6 +147,21 @@ describe('security sidebar visibility', () => {
   })
 })
 
+describe('consumption exports sidebar entry', () => {
+  it('hides only consumption exports when the administrator disables them despite the user preference', () => {
+    const { result } = sidebarFor(
+      { personal: { consumption: false } },
+      { personal: { consumption: true } }
+    )
+    const titles = result.current
+      .find((group) => group.id === 'personal')
+      ?.items.map((item) => item.title)
+    expect(titles).not.toContain('Consumption exports')
+    expect(titles).toContain('Wallet')
+    expect(titles).toContain('Profile')
+  })
+})
+
 describe('audit log sidebar entry', () => {
   it('admin settings default Audit Logs to visible and preserve its independent toggle when saved', () => {
     const config = parseSidebarModulesAdmin(

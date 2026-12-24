@@ -36,6 +36,21 @@ func getHeaderNavAccess(module string) headerNavAccess {
 	return parseHeaderNavAccess(parsed[module], fallback)
 }
 
+// IsSidebarModuleEnabled checks the site-wide switch for features that also
+// gate their API. Personal sidebar preferences only affect navigation.
+func IsSidebarModuleEnabled(section, module string) bool {
+	common.OptionMapRWMutex.RLock()
+	raw := common.OptionMap["SidebarModulesAdmin"]
+	common.OptionMapRWMutex.RUnlock()
+
+	var modules map[string]any
+	if raw == "" || common.UnmarshalJsonStr(raw, &modules) != nil {
+		return true
+	}
+	settings, _ := modules[section].(map[string]any)
+	return parseNavBool(settings["enabled"], true) && parseNavBool(settings[module], true)
+}
+
 func parseHeaderNavAccess(raw any, fallback headerNavAccess) headerNavAccess {
 	switch value := raw.(type) {
 	case bool:
@@ -45,21 +60,21 @@ func parseHeaderNavAccess(raw any, fallback headerNavAccess) headerNavAccess {
 		}
 	case string:
 		return headerNavAccess{
-			Enabled:     parseHeaderNavBool(value, fallback.Enabled),
+			Enabled:     parseNavBool(value, fallback.Enabled),
 			RequireAuth: fallback.RequireAuth,
 		}
 	case float64:
 		return headerNavAccess{
-			Enabled:     parseHeaderNavBool(value, fallback.Enabled),
+			Enabled:     parseNavBool(value, fallback.Enabled),
 			RequireAuth: fallback.RequireAuth,
 		}
 	case map[string]any:
 		access := fallback
 		if enabled, ok := value["enabled"]; ok {
-			access.Enabled = parseHeaderNavBool(enabled, fallback.Enabled)
+			access.Enabled = parseNavBool(enabled, fallback.Enabled)
 		}
 		if requireAuth, ok := value["requireAuth"]; ok {
-			access.RequireAuth = parseHeaderNavBool(requireAuth, fallback.RequireAuth)
+			access.RequireAuth = parseNavBool(requireAuth, fallback.RequireAuth)
 		}
 		return access
 	default:
@@ -67,7 +82,7 @@ func parseHeaderNavAccess(raw any, fallback headerNavAccess) headerNavAccess {
 	}
 }
 
-func parseHeaderNavBool(value any, fallback bool) bool {
+func parseNavBool(value any, fallback bool) bool {
 	switch v := value.(type) {
 	case bool:
 		return v

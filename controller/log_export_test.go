@@ -200,6 +200,56 @@ func TestLogExportRules(t *testing.T) {
 		assert.Equal(t, true, callLogHandler(t, ExportUserLogs, 3, common.RoleAdminUser, recent)[0]["success"], "administrators export their own logs even when users cannot")
 	})
 
+	t.Run("consumption export switch", func(t *testing.T) {
+		common.OptionMapRWMutex.Lock()
+		previousOptions := common.OptionMap
+		common.OptionMap = map[string]string{}
+		common.OptionMapRWMutex.Unlock()
+		t.Cleanup(func() {
+			common.OptionMapRWMutex.Lock()
+			common.OptionMap = previousOptions
+			common.OptionMapRWMutex.Unlock()
+			logSetting.UserExportEnabled = previousSetting.UserExportEnabled
+		})
+		body := fmt.Sprintf(`{"start_timestamp":%d,"end_timestamp":%d}`, now-7200, now)
+		for _, tc := range []struct {
+			name, sidebar string
+			role          int
+			userExport    bool
+			wantError     string
+		}{
+			{"legacy settings", `{"personal":{"topup":false}}`, common.RoleCommonUser, true, ""},
+			{"module off", `{"personal":{"consumption":false}}`, common.RoleCommonUser, true, "Consumption exports are disabled"},
+			{"module off for admins", `{"personal":{"consumption":false}}`, common.RoleAdminUser, true, "Consumption exports are disabled"},
+			{"section off", `{"personal":{"enabled":false,"consumption":true}}`, common.RoleCommonUser, true, "Consumption exports are disabled"},
+			{"module on", `{"personal":{"consumption":true}}`, common.RoleCommonUser, true, ""},
+			{"user exports restricted", `{"personal":{"consumption":true}}`, common.RoleCommonUser, false, "Log export is disabled"},
+			{"admin unaffected by user restriction", "", common.RoleAdminUser, false, ""},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				common.OptionMapRWMutex.Lock()
+				common.OptionMap["SidebarModulesAdmin"] = tc.sidebar
+				common.OptionMapRWMutex.Unlock()
+				logSetting.UserExportEnabled = tc.userExport
+				recorder := httptest.NewRecorder()
+				ctx, _ := gin.CreateTestContext(recorder)
+				ctx.Request = httptest.NewRequest(http.MethodPost, "/api/consumption-export/", strings.NewReader(body))
+				ctx.Set("id", 1)
+				ctx.Set("role", tc.role)
+				CreateConsumptionExport(ctx)
+				if tc.wantError == "" {
+					assert.Equal(t, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", recorder.Header().Get("Content-Type"))
+					assert.NotZero(t, recorder.Body.Len())
+					return
+				}
+				var result map[string]any
+				require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &result))
+				assert.Equal(t, false, result["success"])
+				assert.Equal(t, tc.wantError, result["message_key"])
+			})
+		}
+	})
+
 	t.Run("one export per user", func(t *testing.T) {
 		release, ok, err := service.AcquireLogExportLock(1)
 		require.NoError(t, err)
