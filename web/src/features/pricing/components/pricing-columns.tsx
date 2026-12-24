@@ -26,10 +26,14 @@ import {
 } from '@/components/data-table'
 import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge } from '@/components/status-badge'
-import { useModelDisplayNames } from '@/hooks/use-model-display-names'
-import { getLobeIcon } from '@/lib/lobe-icon'
+import {
+  useModelDisplayNames,
+  useModelDisplayProviders,
+} from '@/hooks/use-model-display-names'
+import { getLobeIcon, renderLobeIconFallback } from '@/lib/lobe-icon'
 
 import { parseTags } from '../lib/filters'
+import { getPricingAppearance } from '../lib/model-helpers'
 import type { PricingModel } from '../types'
 import { CachedPriceCell } from './cached-price-cell'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
@@ -45,7 +49,6 @@ export function usePricingColumns(
   options: PricingColumnsOptions = {}
 ): ColumnDef<PricingModel>[] {
   const { t } = useTranslation()
-  const displayNames = useModelDisplayNames()
 
   return [
     // Model column
@@ -55,16 +58,20 @@ export function usePricingColumns(
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('Model')} />
       ),
-      cell: ({ row }) => {
+      cell: function ModelCell({ row }) {
         const model = row.original
-        const displayName =
-          displayNames.get(model.model_name) ?? model.model_name
-        const modelIconKey = model.icon || model.vendor_icon
-        const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 14) : null
+        const alias = useModelDisplayNames().get(model.model_name)
+        const displayName = alias ?? model.model_name
+        const { modelIcon } = getPricingAppearance(
+          model,
+          useModelDisplayProviders()
+        )
 
         return (
           <div className='flex max-w-full min-w-0 items-center gap-2'>
-            {modelIcon}
+            {modelIcon
+              ? getLobeIcon(modelIcon, 14)
+              : alias && renderLobeIconFallback(alias, 14)}
             <span
               className='truncate font-mono text-sm font-medium'
               title={displayName}
@@ -117,20 +124,20 @@ export function usePricingColumns(
     {
       accessorKey: 'vendor_name',
       header: t('Vendor'),
-      cell: ({ row }) => {
-        const model = row.original
-        if (!model.vendor_name) {
+      cell: function VendorCell({ row }) {
+        const { vendor, vendorIcon } = getPricingAppearance(
+          row.original,
+          useModelDisplayProviders()
+        )
+        if (!vendor) {
           return <span className='text-muted-foreground/50 text-xs'>—</span>
         }
-        const vendorIcon = model.vendor_icon
-          ? getLobeIcon(model.vendor_icon, 12)
-          : null
         return (
           <BadgeCell className='gap-1.5'>
-            {vendorIcon}
+            {vendorIcon && getLobeIcon(vendorIcon, 12)}
             <StatusBadge
-              label={model.vendor_name}
-              autoColor={model.vendor_name}
+              label={vendor}
+              autoColor={vendor}
               size='sm'
               copyable={false}
             />

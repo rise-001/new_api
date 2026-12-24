@@ -16,9 +16,14 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import i18next from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
+
+import { ModelDisplayNamesProvider } from '@/components/model-display-names-provider'
+import { api } from '@/lib/api'
 
 import { PricingSidebar } from '../components/pricing-sidebar'
 import {
@@ -62,6 +67,62 @@ function toolbarProps(): PricingToolbarProps {
 }
 
 describe('pricing controls', () => {
+  it('keeps the custom vendor filter stable across languages and distinct from all vendors', async ({
+    onTestFinished,
+  }) => {
+    const user = userEvent.setup()
+    const client = new QueryClient({
+      defaultOptions: { queries: { gcTime: 0 } },
+    })
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: { a: 'deee', b: 'deee-v2', c: 'dess' },
+        appearance: { c: { vendor: 'all' } },
+      },
+    })
+    const props = toolbarProps()
+    const models = ['a', 'b', 'c'].map((name, index) => ({
+      id: index + 1,
+      model_name: name,
+      vendor_name: 'Original',
+      quota_type: 0,
+      model_ratio: 1,
+      completion_ratio: 1,
+      enable_groups: ['default'],
+    }))
+    render(
+      <QueryClientProvider client={client}>
+        <ModelDisplayNamesProvider>
+          <PricingSidebar
+            {...props}
+            vendors={[{ id: 1, name: 'Original' }]}
+            models={models}
+          />
+        </ModelDisplayNamesProvider>
+      </QueryClientProvider>
+    )
+    await user.click(
+      await screen.findByRole('button', { name: /^Custom\s*2$/ })
+    )
+    expect(screen.queryByText('Original')).not.toBeInTheDocument()
+    const selected = vi.mocked(props.onVendorChange).mock.calls[0][0]
+    i18next.addResource('zh', 'translation', 'Custom', '自定义')
+    onTestFinished(async () => {
+      await i18next.changeLanguage('en')
+      i18next.removeResourceBundle('zh', 'translation')
+    })
+    await act(async () => {
+      await i18next.changeLanguage('zh')
+    })
+    await user.click(
+      await screen.findByRole('button', { name: /^自定义\s*2$/ })
+    )
+    expect(props.onVendorChange).toHaveBeenLastCalledWith(selected)
+    await user.click(screen.getByRole('button', { name: /^all\s*1$/ }))
+    expect(props.onVendorChange).not.toHaveBeenLastCalledWith('all')
+  })
+
   it.each<{
     name: string
     pricing: Partial<PricingModel>

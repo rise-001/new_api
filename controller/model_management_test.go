@@ -133,37 +133,47 @@ func TestModelDisplayNames(t *testing.T) {
 				modelManagementRequest(t, UpdateOption, "PUT", "/api/option/", model.Option{Key: "model_display.config", Value: value}, &result)
 				require.Equal(t, success, result.Success, value)
 			}
-			names := func(userID int) map[string]string {
+			type displayResponse struct {
+				Success    bool
+				Data       map[string]string
+				Appearance map[string]map[string]string
+			}
+			display := func(userID int) displayResponse {
 				t.Helper()
 				response := httptest.NewRecorder()
 				ctx, _ := gin.CreateTestContext(response)
 				ctx.Set("id", userID)
 				GetModelDisplayNames(ctx)
-				var result struct {
-					Success bool
-					Data    map[string]string
-				}
+				var result displayResponse
 				require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
 				require.True(t, result.Success)
-				return result.Data
+				return result
 			}
-			assert.Empty(t, names(1))
+			assert.Empty(t, display(1).Data)
 			save(`{"enabled":true,"mapping":{"qwen-plus":"通义千问","retired":"历史模型"}}`, true)
+			assert.Equal(t, map[string]string{"qwen-plus": "通义千问", "retired": "历史模型"}, display(1).Data)
+			save(`{"enabled":true,"mapping":{"qwen-plus":"通义千问","retired":"历史模型"},"appearance":{"qwen-plus":{"vendor":"阿里云","icon":"Qwen.Color"},"retired":{"vendor":"历史分组"}}}`, true)
 			save(`{"enabled":true,"mapping":{"qwen-plus":42}}`, false)
 			save(`{"enabled":true,"mapping":{"":"空标识"}}`, false)
 			save(`{"enabled":true,"mapping":{"qwen-plus":" "}}`, false)
+			save(`{"enabled":true,"mapping":{"qwen-plus":"千问"},"appearance":{"other":{"vendor":"other"}}}`, false)
+			save(`{"enabled":true,"mapping":{"qwen-plus":"千问"},"appearance":{"qwen-plus":{"icon":"Qwen.Color.size=100"}}}`, false)
 			save(`{"mapping":{}}`, false)
 			// Reload the persisted option to check that invalid edits never replace it.
 			require.NoError(t, model.LoadOptionsFromDatabase())
-			assert.Equal(t, map[string]string{"qwen-plus": "通义千问", "retired": "历史模型"}, names(1))
-			assert.Equal(t, map[string]string{"qwen-plus": "通义千问"}, names(0))
+			signedIn, guest := display(1), display(0)
+			assert.Equal(t, map[string]string{"qwen-plus": "通义千问", "retired": "历史模型"}, signedIn.Data)
+			assert.Equal(t, map[string]string{"qwen-plus": "通义千问"}, guest.Data)
+			assert.Equal(t, "历史分组", signedIn.Appearance["retired"]["vendor"])
+			assert.Equal(t, map[string]map[string]string{"qwen-plus": {"vendor": "阿里云", "icon": "Qwen.Color"}}, guest.Appearance)
 			var pricing struct{ Data []model.Pricing }
 			modelManagementRequest(t, GetPricing, "GET", "/api/pricing", nil, &pricing)
 			require.Len(t, pricing.Data, 1)
 			assert.Equal(t, "qwen-plus", pricing.Data[0].ModelName)
-			save(`{"enabled":false,"mapping":{"qwen-plus":"通义千问"}}`, true)
-			assert.Empty(t, names(1))
-			assert.Empty(t, names(0))
+			save(`{"enabled":false,"mapping":{"qwen-plus":"通义千问"},"appearance":{"qwen-plus":{"vendor":"阿里云"}}}`, true)
+			assert.Empty(t, display(1).Data)
+			assert.Empty(t, display(0).Data)
+			assert.Empty(t, display(1).Appearance)
 		})
 	}
 }

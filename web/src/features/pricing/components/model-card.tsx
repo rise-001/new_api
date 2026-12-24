@@ -23,7 +23,10 @@ import { useTranslation } from 'react-i18next'
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
-import { useModelDisplayNames } from '@/hooks/use-model-display-names'
+import {
+  useModelDisplayNames,
+  useModelDisplayProviders,
+} from '@/hooks/use-model-display-names'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -38,7 +41,7 @@ import {
   isUnconfiguredTaskUsageModel,
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
-import { isTokenBasedModel } from '../lib/model-helpers'
+import { getPricingAppearance, isTokenBasedModel } from '../lib/model-helpers'
 import { withBasePricing } from '../lib/plugin-pricing'
 import { formatPrice, formatRequestPrice } from '../lib/price'
 import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
@@ -73,9 +76,14 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const tags = parseTags(props.model.tags)
   const groups = props.model.enable_groups || []
   const endpoints = props.model.supported_endpoint_types || []
-  const modelIconKey = props.model.icon || props.model.vendor_icon
-  const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 28) : null
-  const initial = props.model.model_name?.charAt(0).toUpperCase() || '?'
+  const appearance = getPricingAppearance(
+    props.model,
+    useModelDisplayProviders()
+  )
+  const modelIcon = appearance.modelIcon
+    ? getLobeIcon(appearance.modelIcon, 28)
+    : null
+  const initial = displayName?.charAt(0).toUpperCase() || '?'
   const isUnconfiguredTaskUsage = isUnconfiguredTaskUsageModel(model)
   const billingTime = useBillingTime(model.billing_expr)
   const currency = useSystemConfigStore((state) => state.config.currency)
@@ -303,12 +311,12 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           >
             {displayName}
           </h3>
-          {props.model.vendor_name && (
+          {appearance.vendor && (
             <p
               className='text-muted-foreground mt-1 truncate text-xs'
-              title={props.model.vendor_name}
+              title={appearance.vendor}
             >
-              {props.model.vendor_name}
+              {appearance.vendor}
             </p>
           )}
         </div>

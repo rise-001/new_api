@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Code, Table, Plus, Trash2 } from 'lucide-react'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { JsonCodeEditor } from '@/components/json-code-editor'
@@ -38,6 +38,7 @@ type JsonEditorProps = {
   /** Keep blank and duplicate keys in the draft so form validation can flag them. */
   preserveDraftKeys?: boolean
   invalid?: boolean
+  renderRowDetails?: (key: string, value: string) => ReactNode
 }
 
 type EditorRow = {
@@ -76,6 +77,7 @@ export function JsonEditor({
   valueType = 'string',
   preserveDraftKeys = false,
   invalid = false,
+  renderRowDetails,
 }: JsonEditorProps) {
   const { t } = useTranslation()
   const resolvedEmptyMessage =
@@ -281,6 +283,7 @@ export function JsonEditor({
                   >
                     <Trash2 className='h-4 w-4' aria-hidden='true' />
                   </Button>
+                  {renderRowDetails?.(row.key.trim(), row.value.trim())}
                 </div>
               ))}
             </div>

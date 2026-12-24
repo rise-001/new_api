@@ -18,10 +18,20 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { createContext, useContext } from 'react'
 
+import type { ModelDisplayProvider } from '@/lib/model-display-provider'
+
 export const ModelDisplayNamesContext = createContext<
   ReadonlyMap<string, string>
 >(new Map())
 
 export function useModelDisplayNames() {
   return useContext(ModelDisplayNamesContext)
+}
+
+export const ModelDisplayProvidersContext = createContext<
+  ReadonlyMap<string, ModelDisplayProvider>
+>(new Map())
+
+export function useModelDisplayProviders() {
+  return useContext(ModelDisplayProvidersContext)
 }

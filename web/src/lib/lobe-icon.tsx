@@ -69,7 +69,7 @@ const LAZY_ICONS = new Map<
   LazyExoticComponent<ComponentType<Record<string, unknown>>>
 >()
 
-function renderLobeIconFallback(
+export function renderLobeIconFallback(
   name: string,
   size: number | string
 ): ReactNode {

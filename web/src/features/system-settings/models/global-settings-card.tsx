@@ -48,7 +48,10 @@ import {
 import { SettingsPageFormActions } from '../components/settings-page-context'
 import { SettingsSection } from '../components/settings-section'
 import { useUpdateOption } from '../hooks/use-update-option'
-import { modelDisplaySchema } from './model-display-schema'
+import {
+  modelDisplaySchema,
+  serializeModelDisplayConfig,
+} from './model-display-schema'
 import { ModelDisplaySettings } from './model-display-settings'
 
 const thinkingBlacklistExample = JSON.stringify(
@@ -117,10 +120,7 @@ type FlatGlobalModelSettings = {
 const flattenGlobalValues = (
   values: GlobalModelSettingsFormValues
 ): FlatGlobalModelSettings => ({
-  'model_display.config': JSON.stringify({
-    enabled: values.model_display.enabled,
-    mapping: JSON.parse(values.model_display.mapping),
-  }),
+  'model_display.config': serializeModelDisplayConfig(values.model_display),
   'global.pass_through_request_enabled':
     values.global.pass_through_request_enabled,
   'global.thinking_model_blacklist': normalizeJsonText(

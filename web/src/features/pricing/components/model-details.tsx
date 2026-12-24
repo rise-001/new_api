@@ -44,8 +44,11 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
-import { useModelDisplayNames } from '@/hooks/use-model-display-names'
-import { getLobeIcon } from '@/lib/lobe-icon'
+import {
+  useModelDisplayNames,
+  useModelDisplayProviders,
+} from '@/hooks/use-model-display-names'
+import { getLobeIcon, renderLobeIconFallback } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
 
@@ -67,7 +70,11 @@ import {
   type DynamicPriceEntry,
 } from '../lib/dynamic-price'
 import { parseTags } from '../lib/filters'
-import { getAvailableGroups, isTokenBasedModel } from '../lib/model-helpers'
+import {
+  getAvailableGroups,
+  getPricingAppearance,
+  isTokenBasedModel,
+} from '../lib/model-helpers'
 import {
   withBasePricing,
   withOrdinaryPricing,
@@ -448,15 +455,16 @@ function ModelBackendSignalsSection(props: { model: PricingModel }) {
 function ModelBackendProviderSection(props: { model: PricingModel }) {
   const { t } = useTranslation()
   const model = props.model
+  const { vendor } = getPricingAppearance(model, useModelDisplayProviders())
   const groups = normalizeCatalogItems(model.enable_groups)
   const endpoints = normalizeCatalogItems(model.supported_endpoint_types)
   const tags = parseTags(model.tags)
   const cells: React.ReactNode[] = []
 
-  if (model.vendor_name) {
+  if (vendor) {
     cells.push(
       <CatalogInfoCell key='provider' label={t('Provider')}>
-        <CatalogTextValue>{model.vendor_name}</CatalogTextValue>
+        <CatalogTextValue>{vendor}</CatalogTextValue>
       </CatalogInfoCell>
     )
   }
@@ -529,14 +537,18 @@ function ModelHeader(props: { model: PricingModel }) {
   const { t } = useTranslation()
   const model = props.model
   const alias = useModelDisplayNames().get(model.model_name)
-  const modelIconKey = model.icon || model.vendor_icon
-  const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 20) : null
-  const description = model.description || model.vendor_description || null
+  const { vendor, modelIcon, vendorDescription } = getPricingAppearance(
+    model,
+    useModelDisplayProviders()
+  )
+  const description = model.description || vendorDescription || null
 
   return (
     <header className='pb-4'>
       <div className='flex items-center gap-2.5'>
-        {modelIcon}
+        {modelIcon
+          ? getLobeIcon(modelIcon, 20)
+          : alias && renderLobeIconFallback(alias, 20)}
         <h1 className='min-w-0 font-mono text-xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl'>
           {alias ?? model.model_name}
         </h1>
@@ -549,9 +561,7 @@ function ModelHeader(props: { model: PricingModel }) {
         />
       </div>
       <div className='mt-1 flex flex-wrap items-center gap-1.5 text-xs'>
-        {model.vendor_name && (
-          <span className='text-muted-foreground'>{model.vendor_name}</span>
-        )}
+        {vendor && <span className='text-muted-foreground'>{vendor}</span>}
         <span className='text-muted-foreground/30'>·</span>
         <ModelBillingModeBadge model={model} />
       </div>

@@ -16,15 +16,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 
+import { ModelDisplayNamesProvider } from '@/components/model-display-names-provider'
 import {
   categorizeModels,
   getModelCategory,
 } from '@/features/channels/lib/model-categories'
 import { ModelDisplayNamesContext } from '@/hooks/use-model-display-names'
+import { api } from '@/lib/api'
 import { getLobeIconNames } from '@/lib/lobe-icon'
 
 import { ModelBadge } from '../model-badge'
@@ -314,26 +317,43 @@ it('shows the OpenAI icon in the mobile model button', () => {
   ).toContainElement(screen.getByLabelText('OpenAI'))
 })
 
-it('copies the requested ID and preserves provider identity when a display name is enabled', async () => {
+it('updates the provider with the display name while copying the original model ID', async ({
+  onTestFinished,
+}) => {
+  const client = new QueryClient()
+  onTestFinished(() => client.clear())
+  vi.spyOn(api, 'get')
+    .mockResolvedValueOnce({
+      data: {
+        success: true,
+        data: { 'gpt-4o': '通用对话', 'gpt-5': '智能助手' },
+        appearance: {
+          'gpt-4o': { vendor: '示例', icon: 'Qwen.Color' },
+          'gpt-5': { vendor: '自定义' },
+        },
+      },
+    })
+    .mockResolvedValueOnce({ data: { success: true, data: {} } })
   const user = userEvent.setup()
-  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
-  const badge = <ModelBadge modelName='gpt-4o' />
-  const view = render(
-    <ModelDisplayNamesContext value={new Map([['gpt-4o', '通用对话']])}>
-      {badge}
-    </ModelDisplayNamesContext>
+  render(
+    <QueryClientProvider client={client}>
+      <ModelDisplayNamesProvider>
+        <ModelBadge modelName='gpt-4o' />
+        <ModelBadge modelName='gpt-5' wrapText onInspect={vi.fn()} />
+      </ModelDisplayNamesProvider>
+    </QueryClientProvider>
   )
-  const model = screen.getByRole('button', { name: 'Model: 通用对话' })
+  const model = await screen.findByRole('button', { name: 'Model: 通用对话' })
   expect(model).toHaveTextContent('通用对话')
-  expect(model).toContainElement(screen.getByLabelText('OpenAI'))
+  const provider = within(model).getByLabelText('示例')
+  await waitFor(() => expect(provider.querySelector('svg, img')).not.toBeNull())
+  expect(screen.getByText('智能助手')).toHaveAttribute('title', '自定义')
+  expect(screen.queryAllByLabelText('OpenAI')).toHaveLength(0)
   await user.click(model)
-  expect(copy).toHaveBeenCalledWith('gpt-4o')
-  view.rerender(
-    <ModelDisplayNamesContext value={new Map()}>
-      {badge}
-    </ModelDisplayNamesContext>
-  )
-  expect(screen.getByText('gpt-4o')).toBeVisible()
+  expect(await navigator.clipboard.readText()).toBe('gpt-4o')
+  await act(() => client.invalidateQueries())
+  expect(await screen.findByText('gpt-4o')).toBeVisible()
+  expect(screen.getAllByLabelText('OpenAI')).toHaveLength(2)
   expect(screen.queryByText('通用对话')).not.toBeInTheDocument()
 })
 

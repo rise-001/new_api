@@ -18,7 +18,42 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, it } from 'vitest'
 
+import {
+  displayIconNames,
+  resolveDisplayProvider,
+} from '../model-display-provider'
 import { resolveModelProvider } from '../model-provider'
+
+describe('resolveDisplayProvider', () => {
+  it.each([
+    ['通义千问 Plus', 'Qwen', 'Qwen.Color'],
+    ['深度求索 R1', 'DeepSeek', 'DeepSeek.Color'],
+    ['豆包 1.5 Pro', 'Doubao', 'Doubao.Color'],
+    ['智譜 GLM-4', 'Zhipu', 'Zhipu.Color'],
+    ['Kimi K2', 'Moonshot', 'Moonshot'],
+    ['小米 MiMo', 'MiMo', 'XiaomiMiMo'],
+    ['可灵视频', 'Kling', 'Kling.Color'],
+    ['即梦', 'Jimeng', 'Jimeng.Color'],
+  ])('matches %s to its provider and installed icon', (name, vendor, icon) => {
+    expect(resolveDisplayProvider(name)).toEqual({ name: vendor, icon })
+    expect(displayIconNames.has(icon)).toBe(true)
+  })
+
+  it('supports individual overrides and ignores unregistered icon keys', () => {
+    expect(resolveDisplayProvider('deee', { vendor: '阿里云' })).toEqual({
+      name: '阿里云',
+      icon: 'Qwen.Color',
+    })
+    expect(resolveDisplayProvider('豆包', { icon: 'Wan' })).toEqual({
+      name: 'Doubao',
+      icon: 'Wan',
+    })
+    expect(resolveDisplayProvider('dess', { icon: 'unknown.Color' })).toEqual({
+      name: '',
+      icon: undefined,
+    })
+  })
+})
 
 describe('resolveModelProvider', () => {
   it('maps the Cloudflare clef family', () => {

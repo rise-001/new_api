@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { ModelDisplayProvider } from '@/lib/model-display-provider'
+
 import {
   SORT_OPTIONS,
   FILTER_ALL,
@@ -34,7 +36,7 @@ import {
   hasTaskUsageSchema,
   isUnconfiguredTaskUsageModel,
 } from './dynamic-price'
-import { isTokenBasedModel } from './model-helpers'
+import { getPricingAppearance, isTokenBasedModel } from './model-helpers'
 import { withBasePricing } from './plugin-pricing'
 import { calculateTokenPrice } from './price'
 
@@ -48,7 +50,8 @@ import { calculateTokenPrice } from './price'
 export function filterBySearch(
   models: PricingModel[],
   query: string,
-  displayNames?: ReadonlyMap<string, string>
+  displayNames?: ReadonlyMap<string, string>,
+  displayProviders?: ReadonlyMap<string, ModelDisplayProvider>
 ): PricingModel[] {
   if (!query) return models
 
@@ -59,7 +62,9 @@ export function filterBySearch(
       displayNames?.get(m.model_name)?.toLowerCase().includes(lowerQuery) ||
       m.description?.toLowerCase().includes(lowerQuery) ||
       m.tags?.toLowerCase().includes(lowerQuery) ||
-      m.vendor_name?.toLowerCase().includes(lowerQuery)
+      getPricingAppearance(m, displayProviders)
+        .vendor?.toLowerCase()
+        .includes(lowerQuery)
   )
 }
 
@@ -68,10 +73,13 @@ export function filterBySearch(
  */
 export function filterByVendor(
   models: PricingModel[],
-  vendor: string
+  vendor: string,
+  displayProviders?: ReadonlyMap<string, ModelDisplayProvider>
 ): PricingModel[] {
   if (vendor === FILTER_ALL) return models
-  return models.filter((m) => m.vendor_name === vendor)
+  return models.filter(
+    (m) => getPricingAppearance(m, displayProviders).vendorKey === vendor
+  )
 }
 
 /**
@@ -240,6 +248,7 @@ export function filterAndSortModels(
   filters: {
     search: string
     displayNames: ReadonlyMap<string, string>
+    displayProviders?: ReadonlyMap<string, ModelDisplayProvider>
     vendor: string
     group: string
     quotaType: string
@@ -248,8 +257,13 @@ export function filterAndSortModels(
     sortBy: string
   }
 ): PricingModel[] {
-  let result = filterBySearch(models, filters.search, filters.displayNames)
-  result = filterByVendor(result, filters.vendor)
+  let result = filterBySearch(
+    models,
+    filters.search,
+    filters.displayNames,
+    filters.displayProviders
+  )
+  result = filterByVendor(result, filters.vendor, filters.displayProviders)
   result = filterByGroup(result, filters.group)
   result = filterByQuotaType(result, filters.quotaType)
   result = filterByEndpointType(result, filters.endpointType)

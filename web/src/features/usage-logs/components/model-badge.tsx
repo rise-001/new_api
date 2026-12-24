@@ -27,7 +27,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
-import { useModelDisplayNames } from '@/hooks/use-model-display-names'
+import {
+  useModelDisplayNames,
+  useModelDisplayProviders,
+} from '@/hooks/use-model-display-names'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { resolveModelProvider } from '@/lib/model-provider'
 import { cn } from '@/lib/utils'
@@ -48,18 +51,22 @@ interface ModelBadgeProps {
 function ModelBadgeContent(
   props: ModelBadgeProps & { displayName: string; copyable: boolean }
 ) {
-  const provider = resolveModelProvider(props.modelName)
+  const provider =
+    useModelDisplayProviders().get(props.modelName) ??
+    resolveModelProvider(props.displayName)
+  const icon = provider?.icon
+  const providerName = provider?.label ?? provider?.name
 
   return (
     <StatusBadge
       copyText={props.modelName}
       copyable={props.copyable}
       size='sm'
-      showDot={!provider?.icon}
-      autoColor={provider?.icon ? undefined : props.modelName}
+      showDot={!icon}
+      autoColor={icon ? undefined : props.displayName}
       className={cn(
         'border-border/60 bg-muted/30 h-6 max-w-none gap-1.5 rounded-md border px-2 [font-family:var(--font-body)]',
-        provider?.icon && 'text-foreground',
+        icon && 'text-foreground',
         props.wrapText && 'h-auto min-h-6 max-w-full py-px whitespace-normal',
         props.className
       )}
@@ -70,16 +77,17 @@ function ModelBadgeContent(
           props.wrapText ? 'max-w-full min-w-0' : 'max-w-none'
         )}
       >
-        {provider?.icon && (
+        {icon && (
           <span
             className='flex h-[18px] w-[18px] shrink-0 items-center justify-center'
-            title={provider.label ?? provider.name}
-            aria-label={provider.label ?? provider.name}
+            title={providerName}
+            aria-label={providerName}
           >
-            {getLobeIcon(provider.icon, 18)}
+            {getLobeIcon(icon, 18)}
           </span>
         )}
         <span
+          title={icon ? undefined : providerName}
           className={
             props.wrapText
               ? 'line-clamp-2 leading-5 [overflow-wrap:anywhere]'

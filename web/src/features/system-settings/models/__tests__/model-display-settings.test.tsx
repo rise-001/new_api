@@ -72,6 +72,49 @@ function renderSettings(config = '') {
 
 afterEach(() => vi.restoreAllMocks())
 
+test('saves vendor and icon overrides for one alias and drops overrides for deleted models', async () => {
+  const { user, put, save } = renderSettings(
+    '{"enabled":true,"mapping":{"qwen.v1":"通义","old":"旧模型"},"appearance":{"old":{"vendor":"旧厂商"}}}'
+  )
+  const details = screen.getAllByRole('button', { name: /Vendor and icon/ })[0]
+  expect(details).toHaveAttribute('aria-expanded', 'false')
+  await user.click(details)
+  fireEvent.change(screen.getByRole('textbox', { name: 'Vendor Name' }), {
+    target: { value: ' 示例厂商 ' },
+  })
+  const icon = screen.getByRole('combobox', { name: 'Icon' })
+  fireEvent.change(icon, { target: { value: 'MissingIcon' } })
+  await user.click(save)
+  expect(await screen.findByText('Select an icon from the list.')).toBeVisible()
+  expect(put).not.toHaveBeenCalled()
+  fireEvent.change(icon, { target: { value: 'Qwen.Color' } })
+  await user.click(screen.getAllByRole('button', { name: 'Delete' })[1])
+  await user.click(save)
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/api/option/', {
+      key: 'model_display.config',
+      value:
+        '{"enabled":true,"mapping":{"qwen.v1":"通义"},"appearance":{"qwen.v1":{"vendor":"示例厂商","icon":"Qwen.Color"}}}',
+    })
+  )
+})
+
+test('clearing the overrides restores automatic vendor and icon detection', async () => {
+  const { user, put, save } = renderSettings(
+    '{"enabled":true,"mapping":{"model":"通义"},"appearance":{"model":{"vendor":"示例厂商","icon":"Qwen.Color"}}}'
+  )
+  await user.click(screen.getByRole('button', { name: /Vendor and icon/ }))
+  await user.clear(screen.getByDisplayValue('示例厂商'))
+  await user.click(screen.getByRole('button', { name: 'Clear' }))
+  await user.click(save)
+  await waitFor(() =>
+    expect(put).toHaveBeenCalledWith('/api/option/', {
+      key: 'model_display.config',
+      value: '{"enabled":true,"mapping":{"model":"通义"}}',
+    })
+  )
+})
+
 test('starts disabled and saves the toggle with the trimmed display names in a single option', async () => {
   const { user, put, toggle, save } = renderSettings()
   expect(toggle).not.toBeChecked()

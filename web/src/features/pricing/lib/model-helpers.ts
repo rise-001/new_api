@@ -16,12 +16,47 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import type { ModelDisplayProvider } from '@/lib/model-display-provider'
+
 import { EXCLUDED_GROUPS, FILTER_ALL, QUOTA_TYPE_VALUES } from '../constants'
 import type { PricingModel } from '../types'
 
 // ----------------------------------------------------------------------------
 // Model Helper Utilities
 // ----------------------------------------------------------------------------
+
+// Keep translated labels out of filter values. Reserve ":" for the unnamed
+// custom provider, and escape names that collide with special values.
+export function vendorFilterValue(name: string) {
+  return !name || name === FILTER_ALL || name.startsWith(':')
+    ? `:${name}`
+    : name
+}
+
+// A mapped model's provider may intentionally have no icon. Never combine
+// its name with the catalog's original model icon or vendor description.
+export function getPricingAppearance(
+  model: PricingModel,
+  providers?: ReadonlyMap<string, ModelDisplayProvider>
+) {
+  const provider = providers?.get(model.model_name)
+  if (provider) {
+    return {
+      vendor: provider.label ?? provider.name,
+      vendorKey: vendorFilterValue(provider.name),
+      vendorIcon: provider.icon,
+      modelIcon: provider.icon,
+      vendorDescription: undefined,
+    }
+  }
+  return {
+    vendor: model.vendor_name,
+    vendorKey: model.vendor_name && vendorFilterValue(model.vendor_name),
+    vendorIcon: model.vendor_icon,
+    modelIcon: model.icon || model.vendor_icon,
+    vendorDescription: model.vendor_description,
+  }
+}
 
 /**
  * Get available groups for a model

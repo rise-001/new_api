@@ -27,6 +27,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/components/ui/collapsible'
+import { useModelDisplayProviders } from '@/hooks/use-model-display-names'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 
@@ -38,6 +39,7 @@ import {
   getQuotaTypeLabels,
 } from '../constants'
 import { getModelQuotaType, parseTags } from '../lib/filters'
+import { getPricingAppearance, vendorFilterValue } from '../lib/model-helpers'
 import type { PricingModel, PricingVendor } from '../types'
 
 type FilterOption = {
@@ -151,17 +153,34 @@ export const PricingSidebar = memo(function PricingSidebar(
   props: PricingSidebarProps
 ) {
   const { t } = useTranslation()
+  const displayProviders = useModelDisplayProviders()
   const counts = useMemo(() => {
-    const vendors = new Map<string, number>()
+    // Preserve the catalog order and include providers unique to display names.
+    const vendors = new Map(
+      props.vendors.map((v) => [
+        vendorFilterValue(v.name),
+        { name: v.name, count: 0, icon: v.icon },
+      ])
+    )
     const tags = new Map<string, number>()
     const endpoints = new Map<string, number>()
     const quotas = { token: 0, request: 0, task: 0 }
     for (const model of props.models) {
-      if (model.vendor_name) {
-        vendors.set(
-          model.vendor_name,
-          (vendors.get(model.vendor_name) ?? 0) + 1
-        )
+      const { vendor, vendorKey, vendorIcon } = getPricingAppearance(
+        model,
+        displayProviders
+      )
+      if (vendor && vendorKey) {
+        const entry = vendors.get(vendorKey) ?? {
+          name: vendor,
+          count: 0,
+          icon: vendorIcon,
+        }
+        if (vendorIcon && displayProviders.has(model.model_name)) {
+          entry.icon = vendorIcon
+        }
+        entry.count++
+        vendors.set(vendorKey, entry)
       }
       for (const tag of new Set(
         parseTags(model.tags).map((tag) => tag.toLowerCase())
@@ -175,7 +194,7 @@ export const PricingSidebar = memo(function PricingSidebar(
       if (quotaType) quotas[quotaType]++
     }
     return { vendors, tags, endpoints, quotas }
-  }, [props.models])
+  }, [props.models, props.vendors, displayProviders])
   const quotaTypeLabels = getQuotaTypeLabels(t)
   const endpointTypeLabels = getEndpointTypeLabels(t)
 
@@ -185,14 +204,14 @@ export const PricingSidebar = memo(function PricingSidebar(
       label: t('All Vendors'),
       count: props.models.length,
     },
-    ...props.vendors
-      .map((vendor) => ({
-        value: vendor.name,
+    ...[...counts.vendors]
+      .filter(([, vendor]) => vendor.count > 0)
+      .map(([value, vendor]) => ({
+        value,
         label: vendor.name,
-        count: counts.vendors.get(vendor.name) ?? 0,
+        count: vendor.count,
         icon: vendor.icon ? getLobeIcon(vendor.icon, 14) : undefined,
-      }))
-      .filter((vendor) => vendor.count > 0),
+      })),
   ]
 
   const groupOptions: FilterOption[] = [

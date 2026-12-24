@@ -17,18 +17,32 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
 
-import { ModelDisplayNamesContext } from '@/hooks/use-model-display-names'
+import {
+  ModelDisplayNamesContext,
+  ModelDisplayProvidersContext,
+} from '@/hooks/use-model-display-names'
 import { api } from '@/lib/api'
+import {
+  resolveDisplayProvider,
+  type ModelAppearance,
+  type ModelDisplayProvider,
+} from '@/lib/model-display-provider'
 import { requireServerSuccess } from '@/lib/server-error-message'
 import { useAuthStore } from '@/stores/auth-store'
 
-const emptyNames: ReadonlyMap<string, string> = new Map()
+type ModelDisplayResponse = {
+  success: boolean
+  data: Record<string, string>
+  appearance?: Record<string, ModelAppearance>
+}
 
 // Only the model square and usage logs need these labels. Subscribe once per
 // page so a large table does not create one query observer per row.
 export function ModelDisplayNamesProvider(props: { children: ReactNode }) {
+  const { t } = useTranslation()
   const userId = useAuthStore((state) => state.auth.user?.id)
   const { data, isError } = useQuery({
     queryKey: ['model-display-names', userId],
@@ -36,23 +50,34 @@ export function ModelDisplayNamesProvider(props: { children: ReactNode }) {
       // An HTTP failure for optional labels must not trigger the application's
       // full-page error redirect while the underlying models or logs are usable.
       const response = await api
-        .get<{ success: boolean; data: Record<string, string> }>(
-          '/api/model-display-names'
-        )
+        .get<ModelDisplayResponse>('/api/model-display-names')
         .catch(() => null)
-      if (!response) return emptyNames
-      return new Map(Object.entries(requireServerSuccess(response.data).data))
+      return response ? requireServerSuccess(response.data) : null
     },
     retry: false,
     refetchOnWindowFocus: true,
     meta: { errorToast: false },
   })
 
+  const { names, providers } = useMemo(() => {
+    const names = new Map<string, string>()
+    const providers = new Map<string, ModelDisplayProvider>()
+    if (!isError && data?.data) {
+      for (const [id, alias] of Object.entries(data.data)) {
+        const provider = resolveDisplayProvider(alias, data.appearance?.[id])
+        names.set(id, alias)
+        if (!provider.name) provider.label = t('Custom')
+        providers.set(id, provider)
+      }
+    }
+    return { names, providers }
+  }, [data, isError, t])
+
   return (
-    <ModelDisplayNamesContext
-      value={isError ? emptyNames : (data ?? emptyNames)}
-    >
-      {props.children}
+    <ModelDisplayNamesContext value={names}>
+      <ModelDisplayProvidersContext value={providers}>
+        {props.children}
+      </ModelDisplayProvidersContext>
     </ModelDisplayNamesContext>
   )
 }
