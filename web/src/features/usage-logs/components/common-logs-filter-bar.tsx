@@ -41,6 +41,7 @@ import {
 } from '@/components/ui/tooltip'
 import { getGroups } from '@/features/users/api'
 import { useMediaQuery } from '@/hooks'
+import { useModelDisplayNames } from '@/hooks/use-model-display-names'
 import { getUserGroups } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -127,6 +128,15 @@ export function CommonLogsFilterBar<TData>(
   const { isAdminView: isAdmin } = useLogsViewScope()
   const { sensitiveVisible, setSensitiveVisible } = useUsageLogsContext()
   const fetchingLogs = useIsFetching({ queryKey: ['logs'] })
+  const modelNames = useModelDisplayNames()
+  const modelOptions = useMemo(
+    () =>
+      Array.from(modelNames, ([id, name]) => ({
+        label: `${name} (${id})`,
+        value: id,
+      })),
+    [modelNames]
+  )
   const { data: adminGroups } = useQuery({
     queryKey: ['groups'],
     queryFn: async () => requireServerSuccess(await getGroups()),
@@ -336,12 +346,26 @@ export function CommonLogsFilterBar<TData>(
   )
   const modelFilter = (
     <LogsFilterField>
-      <LogsFilterInput
-        placeholder={t('Model Name')}
-        value={filters.model || ''}
-        onChange={(e) => handleChange('model', e.target.value)}
-        onKeyDown={handleKeyDown}
-      />
+      {modelOptions.length > 0 ? (
+        <Combobox
+          options={modelOptions}
+          allowCustomValue
+          aria-label={t('Model Name')}
+          emptyText={t('No model found.')}
+          placeholder={t('Model Name')}
+          className='h-8 min-w-0 text-sm leading-5'
+          value={filters.model || ''}
+          onValueChange={(value) => handleChange('model', value ?? '')}
+          onKeyDown={handleKeyDown}
+        />
+      ) : (
+        <LogsFilterInput
+          placeholder={t('Model Name')}
+          value={filters.model || ''}
+          onChange={(e) => handleChange('model', e.target.value)}
+          onKeyDown={handleKeyDown}
+        />
+      )}
     </LogsFilterField>
   )
   const groupFilter = (

@@ -92,7 +92,7 @@ import {
   isTimingLogType,
 } from '../../lib/utils'
 import { USAGE_BILLING_PATH, type LogOtherData } from '../../types'
-import { ResponseModelDetails } from '../model-badge'
+import { ModelDisplayNameRow, ResponseModelDetails } from '../model-badge'
 import { PluginAuthorLink } from '../plugin-author-link'
 import {
   RequestPluginAdminSteps,
@@ -716,6 +716,8 @@ export function DetailsDialog(props: DetailsDialogProps) {
               mono
             />
           )}
+
+          <ModelDisplayNameRow modelName={props.log.model_name} />
 
           {props.isAdmin && props.log.channel > 0 && (
             <DetailRow

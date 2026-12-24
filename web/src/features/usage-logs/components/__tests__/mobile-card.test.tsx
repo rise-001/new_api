@@ -26,6 +26,8 @@ import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 
+import { ModelDisplayNamesContext } from '@/hooks/use-model-display-names'
+
 import { usageLogSchema, type UsageLog } from '../../data/schema'
 import { useCommonLogsColumns } from '../columns/common-logs-columns'
 import { UsageLogsMobileList } from '../usage-logs-mobile-card'
@@ -83,7 +85,10 @@ function Fixture(props: {
   )
 }
 
-function renderLogs(props: Parameters<typeof Fixture>[0] = {}) {
+function renderLogs(
+  props: Parameters<typeof Fixture>[0] = {},
+  names = new Map<string, string>()
+) {
   return render(
     <QueryClientProvider
       client={
@@ -91,11 +96,39 @@ function renderLogs(props: Parameters<typeof Fixture>[0] = {}) {
       }
     >
       <UsageLogsProvider>
-        <Fixture {...props} />
+        <ModelDisplayNamesContext value={names}>
+          <Fixture {...props} />
+        </ModelDisplayNamesContext>
       </UsageLogsProvider>
     </QueryClientProvider>
   )
 }
+
+it('shows the display name on mobile and copies the original ID from its detail sheet', async () => {
+  const user = userEvent.setup()
+  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  renderLogs(
+    {
+      admin: false,
+      logs: [
+        {
+          ...log,
+          other: JSON.stringify({
+            is_model_mapped: true,
+            upstream_model_name: 'actual-model',
+          }),
+        },
+      ],
+    },
+    new Map([[longName, '对话助手']])
+  )
+  await user.click(screen.getByRole('button', { name: 'Model: 对话助手' }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Model' }))
+  expect(sheet.getByText('对话助手')).toBeVisible()
+  expect(sheet.getByText('actual-model')).toBeVisible()
+  await user.click(sheet.getByRole('button', { name: 'Copy model ID' }))
+  expect(copy).toHaveBeenCalledWith(longName)
+})
 
 it('shows model mismatch evidence when tapping the mobile model badge', async () => {
   const user = userEvent.setup()

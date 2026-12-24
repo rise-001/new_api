@@ -47,7 +47,8 @@ import { calculateTokenPrice } from './price'
  */
 export function filterBySearch(
   models: PricingModel[],
-  query: string
+  query: string,
+  displayNames?: ReadonlyMap<string, string>
 ): PricingModel[] {
   if (!query) return models
 
@@ -55,6 +56,7 @@ export function filterBySearch(
   return models.filter(
     (m) =>
       m.model_name?.toLowerCase().includes(lowerQuery) ||
+      displayNames?.get(m.model_name)?.toLowerCase().includes(lowerQuery) ||
       m.description?.toLowerCase().includes(lowerQuery) ||
       m.tags?.toLowerCase().includes(lowerQuery) ||
       m.vendor_name?.toLowerCase().includes(lowerQuery)
@@ -194,7 +196,8 @@ function getSortPrice(
  */
 export function sortModels(
   models: PricingModel[],
-  sortBy: string
+  sortBy: string,
+  displayNames?: ReadonlyMap<string, string>
 ): PricingModel[] {
   const sorted = [...models]
 
@@ -218,9 +221,11 @@ export function sortModels(
 
   switch (sortBy) {
     case SORT_OPTIONS.NAME:
-      sorted.sort((a, b) =>
-        (a.model_name || '').localeCompare(b.model_name || '')
-      )
+      sorted.sort((a, b) => {
+        const nameA = displayNames?.get(a.model_name) ?? a.model_name ?? ''
+        const nameB = displayNames?.get(b.model_name) ?? b.model_name ?? ''
+        return nameA.localeCompare(nameB)
+      })
       break
   }
 
@@ -234,6 +239,7 @@ export function filterAndSortModels(
   models: PricingModel[],
   filters: {
     search: string
+    displayNames: ReadonlyMap<string, string>
     vendor: string
     group: string
     quotaType: string
@@ -242,13 +248,13 @@ export function filterAndSortModels(
     sortBy: string
   }
 ): PricingModel[] {
-  let result = filterBySearch(models, filters.search)
+  let result = filterBySearch(models, filters.search, filters.displayNames)
   result = filterByVendor(result, filters.vendor)
   result = filterByGroup(result, filters.group)
   result = filterByQuotaType(result, filters.quotaType)
   result = filterByEndpointType(result, filters.endpointType)
   result = filterByTag(result, filters.tag)
-  result = sortModels(result, filters.sortBy)
+  result = sortModels(result, filters.sortBy, filters.displayNames)
 
   return result
 }

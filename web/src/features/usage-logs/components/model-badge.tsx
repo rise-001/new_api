@@ -27,6 +27,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { useModelDisplayNames } from '@/hooks/use-model-display-names'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { resolveModelProvider } from '@/lib/model-provider'
 import { cn } from '@/lib/utils'
@@ -44,7 +45,9 @@ interface ModelBadgeProps {
   onInspect?: () => void
 }
 
-function ModelBadgeContent(props: ModelBadgeProps & { copyable: boolean }) {
+function ModelBadgeContent(
+  props: ModelBadgeProps & { displayName: string; copyable: boolean }
+) {
   const provider = resolveModelProvider(props.modelName)
 
   return (
@@ -83,7 +86,7 @@ function ModelBadgeContent(props: ModelBadgeProps & { copyable: boolean }) {
               : 'whitespace-nowrap'
           }
         >
-          {props.modelName}
+          {props.displayName}
         </span>
       </span>
     </StatusBadge>
@@ -92,6 +95,9 @@ function ModelBadgeContent(props: ModelBadgeProps & { copyable: boolean }) {
 
 export function ModelBadge(props: ModelBadgeProps) {
   const { t } = useTranslation()
+  const displayName =
+    useModelDisplayNames().get(props.modelName) ?? props.modelName
+  const hasDisplayName = displayName !== props.modelName
   const mismatch = isResponseModelMismatch(props.responseModel)
   const responseModelLabel =
     mismatch && props.responseModel
@@ -99,7 +105,7 @@ export function ModelBadge(props: ModelBadgeProps) {
           model: props.responseModel.returned_model,
         })
       : ''
-  const modelLabel = `${t('Model')}: ${props.modelName}${responseModelLabel ? `, ${responseModelLabel}` : ''}`
+  const modelLabel = `${t('Model')}: ${displayName}${responseModelLabel ? `, ${responseModelLabel}` : ''}`
   const hasDetails =
     !!props.actualModel ||
     !!(
@@ -112,26 +118,35 @@ export function ModelBadge(props: ModelBadgeProps) {
             props.responseModel.requested_model))
     )
 
+  const badge = (
+    <ModelBadgeContent
+      {...props}
+      displayName={displayName}
+      copyable={!hasDetails && !props.onInspect && !hasDisplayName}
+    />
+  )
+
   if (!hasDetails) {
-    if (props.onInspect) {
+    if (props.onInspect || hasDisplayName) {
       return (
         <CopyButton
           value={props.modelName}
           aria-label={modelLabel}
+          tooltip={hasDisplayName ? t('Copy model ID') : undefined}
           size='sm'
           iconClassName='hidden'
           className='h-auto min-h-8 max-w-full min-w-0 justify-start px-0 py-0 text-left font-normal whitespace-normal'
         >
-          <ModelBadgeContent {...props} copyable={false} />
+          {badge}
         </CopyButton>
       )
     }
-    return <ModelBadgeContent {...props} copyable />
+    return badge
   }
 
   const content = (
     <>
-      <ModelBadgeContent {...props} copyable={false} />
+      {badge}
       {mismatch && (
         <StatusBadge
           icon={AlertTriangle}
@@ -177,6 +192,7 @@ export function ModelBadge(props: ModelBadgeProps) {
         {content}
       </PopoverTrigger>
       <PopoverContent className='w-96 max-w-[calc(100vw-2rem)]'>
+        <ModelDisplayNameRow modelName={props.modelName} />
         {props.responseModel ? (
           <ResponseModelDetails observation={props.responseModel} />
         ) : (
@@ -201,6 +217,29 @@ export function ModelBadge(props: ModelBadgeProps) {
         )}
       </PopoverContent>
     </Popover>
+  )
+}
+
+export function ModelDisplayNameRow(props: { modelName: string }) {
+  const { t } = useTranslation()
+  const name = useModelDisplayNames().get(props.modelName)
+  if (!name || name === props.modelName) return null
+
+  return (
+    <DetailRow
+      label={t('Model')}
+      value={
+        <span className='inline-flex max-w-full items-start gap-1'>
+          <span className='min-w-0 leading-5 wrap-anywhere'>{name}</span>
+          <CopyButton
+            value={props.modelName}
+            className='size-5'
+            iconClassName='size-3'
+            tooltip={t('Copy model ID')}
+          />
+        </span>
+      }
+    />
   )
 }
 

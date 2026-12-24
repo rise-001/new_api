@@ -23,6 +23,7 @@ import { useTranslation } from 'react-i18next'
 import { CopyButton } from '@/components/copy-button'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { useModelDisplayNames } from '@/hooks/use-model-display-names'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -59,6 +60,8 @@ export interface ModelCardProps {
 
 export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const { t, i18n } = useTranslation()
+  const alias = useModelDisplayNames().get(props.model.model_name)
+  const displayName = alias ?? props.model.model_name
   const tokenUnit = props.tokenUnit ?? DEFAULT_TOKEN_UNIT
   const priceRate = props.priceRate ?? 1
   const usdExchangeRate = props.usdExchangeRate ?? 1
@@ -296,9 +299,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         <div className='min-w-0 flex-1'>
           <h3
             className='line-clamp-2 font-mono text-[15px] leading-snug font-semibold [overflow-wrap:anywhere]'
-            title={props.model.model_name}
+            title={displayName}
           >
-            {props.model.model_name}
+            {displayName}
           </h3>
           {props.model.vendor_name && (
             <p
@@ -311,7 +314,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
         </div>
         <CopyButton
           value={props.model.model_name}
-          tooltip={t('Copy model name')}
+          tooltip={alias ? t('Copy model ID') : t('Copy model name')}
           className='size-7'
           iconClassName='size-3.5'
         />

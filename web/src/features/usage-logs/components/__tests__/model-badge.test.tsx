@@ -16,7 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 
@@ -24,6 +24,7 @@ import {
   categorizeModels,
   getModelCategory,
 } from '@/features/channels/lib/model-categories'
+import { ModelDisplayNamesContext } from '@/hooks/use-model-display-names'
 import { getLobeIconNames } from '@/lib/lobe-icon'
 
 import { ModelBadge } from '../model-badge'
@@ -311,6 +312,63 @@ it('shows the OpenAI icon in the mobile model button', () => {
   expect(
     screen.getByRole('button', { name: 'Model: codex-auto-review' })
   ).toContainElement(screen.getByLabelText('OpenAI'))
+})
+
+it('copies the requested ID and preserves provider identity when a display name is enabled', async () => {
+  const user = userEvent.setup()
+  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  const badge = <ModelBadge modelName='gpt-4o' />
+  const view = render(
+    <ModelDisplayNamesContext value={new Map([['gpt-4o', '通用对话']])}>
+      {badge}
+    </ModelDisplayNamesContext>
+  )
+  const model = screen.getByRole('button', { name: 'Model: 通用对话' })
+  expect(model).toHaveTextContent('通用对话')
+  expect(model).toContainElement(screen.getByLabelText('OpenAI'))
+  await user.click(model)
+  expect(copy).toHaveBeenCalledWith('gpt-4o')
+  view.rerender(
+    <ModelDisplayNamesContext value={new Map()}>
+      {badge}
+    </ModelDisplayNamesContext>
+  )
+  expect(screen.getByText('gpt-4o')).toBeVisible()
+  expect(screen.queryByText('通用对话')).not.toBeInTheDocument()
+})
+
+it('preserves all model evidence and the copied ID when aliases are configured for every name', async () => {
+  const user = userEvent.setup()
+  const copy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue()
+  const names = new Map([
+    ['request-id', '通用对话'],
+    ['upstream-id', '上游别名'],
+    ['returned-id', '响应别名'],
+  ])
+  render(
+    <ModelDisplayNamesContext value={names}>
+      <ModelBadge
+        modelName='request-id'
+        responseModel={{
+          requested_model: 'request-id',
+          upstream_model: 'upstream-id',
+          returned_model: 'returned-id',
+        }}
+      />
+    </ModelDisplayNamesContext>
+  )
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Model: 通用对话, Response model: returned-id',
+    })
+  )
+  const details = within(await screen.findByRole('dialog'))
+  expect(details.getByText('通用对话')).toBeVisible()
+  for (const id of names.keys()) {
+    expect(details.getByText(id)).toBeVisible()
+  }
+  await user.click(details.getByRole('button', { name: 'Copy model ID' }))
+  expect(copy).toHaveBeenCalledWith('request-id')
 })
 
 it('makes the Wan icon available to model icon selectors', () => {

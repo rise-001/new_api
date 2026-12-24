@@ -44,6 +44,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
+import { useModelDisplayNames } from '@/hooks/use-model-display-names'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -527,6 +528,7 @@ function ModelBackendDetailsSection(props: { model: PricingModel }) {
 function ModelHeader(props: { model: PricingModel }) {
   const { t } = useTranslation()
   const model = props.model
+  const alias = useModelDisplayNames().get(model.model_name)
   const modelIconKey = model.icon || model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 20) : null
   const description = model.description || model.vendor_description || null
@@ -535,16 +537,15 @@ function ModelHeader(props: { model: PricingModel }) {
     <header className='pb-4'>
       <div className='flex items-center gap-2.5'>
         {modelIcon}
-        <h1 className='font-mono text-xl font-bold tracking-tight sm:text-2xl'>
-          {model.model_name}
+        <h1 className='min-w-0 font-mono text-xl font-bold tracking-tight [overflow-wrap:anywhere] sm:text-2xl'>
+          {alias ?? model.model_name}
         </h1>
         <CopyButton
           value={model.model_name || ''}
           className='size-6'
           iconClassName='size-3'
-          tooltip={t('Copy model name')}
+          tooltip={alias ? t('Copy model ID') : t('Copy model name')}
           successTooltip={t('Copied!')}
-          aria-label={t('Copy model name')}
         />
       </div>
       <div className='mt-1 flex flex-wrap items-center gap-1.5 text-xs'>
@@ -1503,6 +1504,7 @@ export interface ModelDetailsDrawerProps extends ModelDetailsContentProps {
 
 export function ModelDetailsDrawer(props: ModelDetailsDrawerProps) {
   const { t } = useTranslation()
+  const alias = useModelDisplayNames().get(props.model.model_name)
   const { open, onOpenChange, ...contentProps } = props
 
   return (
@@ -1514,7 +1516,7 @@ export function ModelDetailsDrawer(props: ModelDetailsDrawerProps) {
         )}
       >
         <SheetHeader className='sr-only'>
-          <SheetTitle>{props.model.model_name}</SheetTitle>
+          <SheetTitle>{alias ?? props.model.model_name}</SheetTitle>
           <SheetDescription>{t('Model details')}</SheetDescription>
         </SheetHeader>
         <div className='flex-1 overflow-y-auto px-4 pt-11 pb-5 sm:px-6 sm:pt-12 sm:pb-6'>

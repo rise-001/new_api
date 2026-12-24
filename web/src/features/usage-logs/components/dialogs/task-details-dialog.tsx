@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils'
 import { taskActionMapper, taskStatusMapper } from '../../lib/mappers'
 import { resolveTaskDetailAccess } from '../../lib/task-details'
 import type { TaskLog } from '../../types'
+import { ModelDisplayNameRow } from '../model-badge'
 import { PluginAuthorLink } from '../plugin-author-link'
 
 function DetailRow(props: {
@@ -143,11 +144,14 @@ export function TaskDetailsDialog(props: TaskDetailsDialogProps) {
             mono
           />
           {properties?.origin_model_name ? (
-            <DetailRow
-              label={t('Original Model')}
-              value={properties.origin_model_name}
-              mono
-            />
+            <>
+              <ModelDisplayNameRow modelName={properties.origin_model_name} />
+              <DetailRow
+                label={t('Original Model')}
+                value={properties.origin_model_name}
+                mono
+              />
+            </>
           ) : null}
           {properties?.upstream_model_name ? (
             <DetailRow

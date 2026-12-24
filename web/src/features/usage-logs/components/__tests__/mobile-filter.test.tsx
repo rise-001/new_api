@@ -37,6 +37,7 @@ import userEvent from '@testing-library/user-event'
 import i18next from 'i18next'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import { ModelDisplayNamesContext } from '@/hooks/use-model-display-names'
 import zhTW from '@/i18n/locales/zh-TW.json'
 import zh from '@/i18n/locales/zh.json'
 import { api } from '@/lib/api'
@@ -70,7 +71,7 @@ function Fixture() {
     </UsageLogsProvider>
   )
 }
-async function renderMobileFilter() {
+async function renderMobileFilter(modelNames = new Map<string, string>()) {
   const original = window.matchMedia
   vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
     ...original(query),
@@ -104,7 +105,9 @@ async function renderMobileFilter() {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <RouterProvider router={router} />
+      <ModelDisplayNamesContext value={modelNames}>
+        <RouterProvider router={router} />
+      </ModelDisplayNamesContext>
     </QueryClientProvider>
   )
   await screen.findByRole('button', { name: 'Filter' })
@@ -167,6 +170,27 @@ it('applies mobile drawer filters only when Search is pressed', async () => {
     expect(
       screen.queryByRole('dialog', { name: 'Filter' })
     ).not.toBeInTheDocument()
+  )
+})
+
+it('searches by display name and submits the chosen model ID when names are shared', async () => {
+  const router = await renderMobileFilter(
+    new Map([
+      ['model-a', '对话'],
+      ['model-b', '对话'],
+      ['model-c', '绘图'],
+    ])
+  )
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Filter' }))
+  const dialog = within(await screen.findByRole('dialog', { name: 'Filter' }))
+  await user.type(dialog.getByRole('combobox', { name: 'Model Name' }), '对话')
+  expect(dialog.queryByRole('option', { name: /绘图/ })).not.toBeInTheDocument()
+  expect(dialog.getByRole('option', { name: '对话 (model-a)' })).toBeVisible()
+  await user.click(dialog.getByRole('option', { name: '对话 (model-b)' }))
+  await user.click(dialog.getByRole('button', { name: 'Search' }))
+  await waitFor(() =>
+    expect(router.state.location.search).toMatchObject({ model: 'model-b' })
   )
 })
 

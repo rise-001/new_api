@@ -23,6 +23,7 @@ import { ClaudeSettingsCard } from './claude-settings-card'
 import { GeminiSettingsCard } from './gemini-settings-card'
 import { GlobalSettingsCard } from './global-settings-card'
 import { GrokSettingsCard } from './grok-settings-card'
+import { getModelDisplayDefaults } from './model-display-schema'
 
 function formatJsonForEditor(value: string, fallback: string) {
   const raw = (value ?? '').toString().trim()
@@ -41,6 +42,9 @@ const MODELS_SECTIONS = [
     build: (settings: ModelSettings) => (
       <GlobalSettingsCard
         defaultValues={{
+          model_display: getModelDisplayDefaults(
+            settings['model_display.config']
+          ),
           global: {
             pass_through_request_enabled:
               settings['global.pass_through_request_enabled'],

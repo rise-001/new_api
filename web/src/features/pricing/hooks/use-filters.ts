@@ -20,6 +20,7 @@ import { useSearch } from '@tanstack/react-router'
 import { useMemo, useCallback, useState } from 'react'
 
 import { useDebounce } from '@/hooks/use-debounce'
+import { useModelDisplayNames } from '@/hooks/use-model-display-names'
 
 import {
   FILTER_ALL,
@@ -55,6 +56,7 @@ function normalizeViewMode(value: unknown): ViewMode {
 
 export function useFilters(models: PricingModel[]) {
   const search = useSearch({ from: '/pricing/' })
+  const displayNames = useModelDisplayNames()
   const [filterState, setFilterState] = useState<FilterState>(() => ({
     search: search.search,
     sort: search.sort,
@@ -151,6 +153,7 @@ export function useFilters(models: PricingModel[]) {
 
     return filterAndSortModels(models, {
       search: debouncedSearchInput,
+      displayNames,
       vendor: vendorFilter,
       group: groupFilter,
       quotaType: quotaTypeFilter,
@@ -161,6 +164,7 @@ export function useFilters(models: PricingModel[]) {
   }, [
     models,
     debouncedSearchInput,
+    displayNames,
     vendorFilter,
     groupFilter,
     quotaTypeFilter,

@@ -27,6 +27,7 @@ import { GroupBadge } from '@/components/group-badge'
 import { StatusBadge, type StatusVariant } from '@/components/status-badge'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { useModelDisplayNames } from '@/hooks/use-model-display-names'
 import { getUserAvatarFallback, getUserAvatarStyle } from '@/lib/avatar'
 import dayjs from '@/lib/dayjs'
 import { formatLogQuota, formatTimestampToDate } from '@/lib/format'
@@ -70,6 +71,9 @@ export function CommonLogMobileCard<TData>(props: {
   const displayable = isDisplayableLogType(log.type)
   const timing = isTimingLogType(log.type)
   const model = formatModelName(log)
+  const modelNames = useModelDisplayNames()
+  const modelDisplayName =
+    selectedField === 'model' ? modelNames.get(model.name) : undefined
   const config = getLogTypeConfig(log.type)
   const group = log.group || other?.group || ''
   const groupRatio =
@@ -337,11 +341,12 @@ export function CommonLogMobileCard<TData>(props: {
           activeField && (
             <CopyButton
               value={activeField.value}
+              aria-label={modelDisplayName ? t('Copy model ID') : undefined}
               variant='default'
               size='default'
               className='min-h-11 w-full'
             >
-              {t('Copy')}
+              {modelDisplayName ? t('Copy model ID') : t('Copy')}
             </CopyButton>
           )
         }
@@ -349,7 +354,7 @@ export function CommonLogMobileCard<TData>(props: {
         {activeField && (
           <div className='space-y-4'>
             <p className='bg-muted rounded-lg p-4 text-base [overflow-wrap:anywhere] whitespace-pre-wrap'>
-              {activeField.value}
+              {modelDisplayName ?? activeField.value}
             </p>
             {selectedField === 'model' && model.responseModel && (
               <ResponseModelDetails observation={model.responseModel} />

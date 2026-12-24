@@ -35,6 +35,9 @@ type JsonEditorProps = {
   emptyMessage?: string
   template?: Record<string, unknown>
   valueType?: 'string' | 'number' | 'any'
+  /** Keep blank and duplicate keys in the draft so form validation can flag them. */
+  preserveDraftKeys?: boolean
+  invalid?: boolean
 }
 
 type EditorRow = {
@@ -71,6 +74,8 @@ export function JsonEditor({
   emptyMessage,
   template,
   valueType = 'string',
+  preserveDraftKeys = false,
+  invalid = false,
 }: JsonEditorProps) {
   const { t } = useTranslation()
   const resolvedEmptyMessage =
@@ -98,11 +103,11 @@ export function JsonEditor({
 
   const convertRowsToJson = (updatedRows: EditorRow[]): string => {
     if (updatedRows.length === 0) {
-      return ''
+      return preserveDraftKeys ? '{}' : ''
     }
-    const obj: Record<string, unknown> = {}
+    const entries: [string, unknown][] = []
     updatedRows.forEach((row) => {
-      if (row.key.trim()) {
+      if (preserveDraftKeys || row.key.trim()) {
         let parsedValue: unknown = row.value.trim()
 
         // Try to parse value based on type
@@ -118,10 +123,16 @@ export function JsonEditor({
           }
         }
 
-        obj[row.key.trim()] = parsedValue
+        entries.push([row.key.trim(), parsedValue])
       }
     })
-    return JSON.stringify(obj, null, 2)
+    if (!preserveDraftKeys) {
+      return JSON.stringify(Object.fromEntries(entries), null, 2)
+    }
+    const lines = entries.map(
+      ([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)}`
+    )
+    return `{\n${lines.join(',\n')}\n}`
   }
 
   const handleAddRow = () => {
@@ -132,6 +143,11 @@ export function JsonEditor({
     }
     const updatedRows = [...rows, newRow]
     setRows(updatedRows)
+    if (preserveDraftKeys) {
+      const json = convertRowsToJson(updatedRows)
+      setJsonValue(json)
+      onChange(json)
+    }
   }
 
   const handleDeleteRow = (id: string) => {
@@ -193,7 +209,7 @@ export function JsonEditor({
             variant='outline'
             size='sm'
             onClick={toggleMode}
-            disabled={disabled}
+            disabled={disabled || (mode === 'json' && invalid)}
           >
             {mode === 'visual' ? (
               <>
@@ -237,6 +253,7 @@ export function JsonEditor({
                   className='grid grid-cols-[1fr_1fr_auto] gap-2'
                 >
                   <Input
+                    aria-label={resolvedKeyLabel}
                     value={row.key}
                     onChange={(e) =>
                       handleRowChange(row.id, 'key', e.target.value)
@@ -245,6 +262,7 @@ export function JsonEditor({
                     disabled={disabled}
                   />
                   <Input
+                    aria-label={resolvedValueLabel}
                     value={row.value}
                     onChange={(e) =>
                       handleRowChange(row.id, 'value', e.target.value)
@@ -256,7 +274,7 @@ export function JsonEditor({
                     type='button'
                     variant='ghost'
                     size='icon'
-                    aria-label='Delete row'
+                    aria-label={t('Delete')}
                     onClick={() => handleDeleteRow(row.id)}
                     disabled={disabled}
                     className='h-10 w-10'
@@ -292,6 +310,7 @@ export function JsonEditor({
           }
           disabled={disabled}
           ariaLabel={t('JSON')}
+          aria-invalid={invalid || undefined}
         />
       )}
     </div>

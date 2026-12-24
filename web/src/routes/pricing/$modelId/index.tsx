@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import z from 'zod'
 
+import { ModelDisplayNamesProvider } from '@/components/model-display-names-provider'
 import { ModelDetails } from '@/features/pricing/components/model-details'
 import { getModuleAccessForGuard } from '@/lib/nav-modules'
 import { useAuthStore } from '@/stores/auth-store'
@@ -53,5 +54,9 @@ export const Route = createFileRoute('/pricing/$modelId/')({
       }
     }
   },
-  component: ModelDetails,
+  component: () => (
+    <ModelDisplayNamesProvider>
+      <ModelDetails />
+    </ModelDisplayNamesProvider>
+  ),
 })

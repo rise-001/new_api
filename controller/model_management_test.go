@@ -21,6 +21,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/billing_setting"
 	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
@@ -107,6 +108,64 @@ func modelManagementRequest(t *testing.T, handler gin.HandlerFunc, method, path 
 		require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), output), recorder.Body.String())
 	}
 	return recorder
+}
+
+func TestModelDisplayNames(t *testing.T) {
+	previousGroups := setting.UserUsableGroups2JSONString()
+	t.Cleanup(func() { require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(previousGroups)) })
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"default":"Default"}`))
+
+	for _, dialect := range []struct{ kind, env string }{{"sqlite", ""}, {"mysql", "TEST_MYSQL_DSN"}, {"postgres", "TEST_POSTGRES_DSN"}} {
+		t.Run(dialect.kind, func(t *testing.T) {
+			if dialect.env != "" && os.Getenv(dialect.env) == "" {
+				t.Skip("set " + dialect.env + " to run this database")
+			}
+			db := modelManagementDB(t, dialect.kind, os.Getenv(dialect.env))
+			require.NoError(t, db.AutoMigrate(&model.SystemTask{}))
+			channel := model.Channel{Name: "Display test", Type: 1, Key: "fixture", Group: "default", Models: "qwen-plus", Status: common.ChannelStatusEnabled}
+			require.NoError(t, channel.Insert())
+			model.InvalidatePricingCache()
+			t.Cleanup(model.InvalidatePricingCache)
+
+			save := func(value string, success bool) {
+				t.Helper()
+				var result struct{ Success bool }
+				modelManagementRequest(t, UpdateOption, "PUT", "/api/option/", model.Option{Key: "model_display.config", Value: value}, &result)
+				require.Equal(t, success, result.Success, value)
+			}
+			names := func(userID int) map[string]string {
+				t.Helper()
+				response := httptest.NewRecorder()
+				ctx, _ := gin.CreateTestContext(response)
+				ctx.Set("id", userID)
+				GetModelDisplayNames(ctx)
+				var result struct {
+					Success bool
+					Data    map[string]string
+				}
+				require.NoError(t, common.Unmarshal(response.Body.Bytes(), &result))
+				require.True(t, result.Success)
+				return result.Data
+			}
+			assert.Empty(t, names(1))
+			save(`{"enabled":true,"mapping":{"qwen-plus":"通义千问","retired":"历史模型"}}`, true)
+			save(`{"enabled":true,"mapping":{"qwen-plus":42}}`, false)
+			save(`{"enabled":true,"mapping":{"":"空标识"}}`, false)
+			save(`{"enabled":true,"mapping":{"qwen-plus":" "}}`, false)
+			save(`{"mapping":{}}`, false)
+			// Reload the persisted option to check that invalid edits never replace it.
+			require.NoError(t, model.LoadOptionsFromDatabase())
+			assert.Equal(t, map[string]string{"qwen-plus": "通义千问", "retired": "历史模型"}, names(1))
+			assert.Equal(t, map[string]string{"qwen-plus": "通义千问"}, names(0))
+			var pricing struct{ Data []model.Pricing }
+			modelManagementRequest(t, GetPricing, "GET", "/api/pricing", nil, &pricing)
+			require.Len(t, pricing.Data, 1)
+			assert.Equal(t, "qwen-plus", pricing.Data[0].ModelName)
+			save(`{"enabled":false,"mapping":{"qwen-plus":"通义千问"}}`, true)
+			assert.Empty(t, names(1))
+			assert.Empty(t, names(0))
+		})
+	}
 }
 
 func TestModelPricingConversionDatabaseMatrix(t *testing.T) {
